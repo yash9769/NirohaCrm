@@ -33,9 +33,15 @@ Web CRM for **Niroha** (Niroha Ecotech Foundation / Niroha Solar Solutions, Bela
 - [ ] Client's actual **formula logic and sample quotations** (user to get from client). Blocks the engine.
 - [ ] Are **GST fields required**? (Designed as optional/toggle in the meantime.)
 - [ ] Which **subdomain**? (Needed for Auth authorized domains and deploy.)
-- [ ] Free-plan risk decisions — see `docs/free-plan-risks.md`.
+- [ ] Free-plan risk decisions (10 items in the table at the bottom of `docs/free-plan-risks.md`): separate Firebase project, staff vs admin permissions, bill model, backups, no photo uploads, Vite vs Next.
 
 ## Decisions log
 | Date | Decision |
 |------|----------|
 | 2026-12-03 | Project started; CLAUDE.md created from brief. |
+| 2026-12-03 | Tooling pinned: firebase-tools 15.38.0, firebase 13.4.0, @firebase/rules-unit-testing 6.0.0, vitest 5.1.2, typescript 7.0.2 (`save-exact=true`). Run rules tests with `npm run test:rules` (needs Java; emulator verified working). |
+| 2026-12-03 | PROPOSED (awaiting review): React+Vite SPA; money as integer paise; roles in `users/{uid}` (no custom claims on Spark); quotation numbers assigned at issue via per-FY counter docs; issued quotations/bills are frozen; history (`interactions`) is append-only; no hard deletes. See `docs/architecture.md`, `docs/data-model.md`. |
+| 2026-12-03 | Firestore rules + 59 emulator tests written (`firestore.rules`, `tests/rules/`). |
+
+## Status
+Phase 1 (design + rules) complete, **awaiting user review**. No app code written yet.
