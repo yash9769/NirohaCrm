@@ -24,7 +24,9 @@ async function seedAdmin() {
 }
 
 (async () => {
-  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+  // own process group, so the server (not just a wrapper) is stopped at the end
+  const server = spawn('node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+  const stopServer = () => { try { process.kill(-server.pid, 'SIGTERM'); } catch { /* already gone */ } };
   try {
     await seedAdmin();
     // wait until the preview server really serves the app (not just any response)
@@ -217,5 +219,5 @@ async function seedAdmin() {
     assert.deepEqual(errors, [], 'no uncaught page errors');
     await browser.close();
     console.log('E2E SMOKE OK');
-  } finally { server.kill(); }
-})().catch((e) => { (globalThis.__page ? globalThis.__page.innerText('body').then((t) => console.error('BODY:', t.slice(0,500))) : Promise.resolve()).finally(() => { console.error(String(e).slice(0,300)); process.exit(1); }); });
+  } finally { stopServer(); }
+})().catch((e) => { (globalThis.__page ? globalThis.__page.innerText('body').then((t) => console.error('BODY:', t.slice(0,500))) : Promise.resolve()).finally(() => { console.error(String(e).slice(0,300)); stopServer(); process.exit(1); }); });
