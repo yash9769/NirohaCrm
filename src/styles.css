@@ -334,3 +334,4 @@ table.table { width: 100%; border-collapse: collapse; }
   .totals .grand td, .items tbody tr:nth-child(even) td, .brand-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .items tr, .totals tr { break-inside: avoid; }
 }
+.list li > a { white-space: nowrap; }
