@@ -38,15 +38,15 @@ export function QuotationView() {
     <>
       <div className="no-print">
         <PageHeader back={{ to: '/quotations', label: 'Quotations' }} title={q.number ?? 'Draft quotation'} badge={<QuoteBadge status={q.status} />}
-          sub={<>{c.companyName ?? c.name} · <b>{formatINR(q.totals.grandTotal)}</b>{q.revision > 1 ? ` · revision ${q.revision}` : ''}</>}
+          sub={<><span>{c.companyName ?? c.name}</span><span className="num" style={{ fontWeight: 600, color: 'var(--ink)' }}>{formatINR(q.totals.grandTotal)}</span>{q.revision > 1 && <span>Revision {q.revision}</span>}</>}
           actions={<>
             <div className="seg" role="group" aria-label="Print mode">
-              <button className={mode === 'detailed' ? 'on' : ''} onClick={() => setMode('detailed')}>Detailed</button>
-              <button className={mode === 'summary' ? 'on' : ''} onClick={() => setMode('summary')}>Summary</button></div>
+              <button className={mode === 'detailed' ? 'on' : ''} aria-pressed={mode === 'detailed'} onClick={() => setMode('detailed')}>Detailed</button>
+              <button className={mode === 'summary' ? 'on' : ''} aria-pressed={mode === 'summary'} onClick={() => setMode('summary')}>Summary</button></div>
             <button className="btn btn-primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print / Save as PDF</button>
           </>} />
         <Alert>{err}</Alert>
-        <div className="card" style={{ marginBottom: 18 }}><div className="card-body" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '14px 20px' }}>
+        <div style={{ marginBottom: 18 }}><div className="toolbar" style={{ marginBottom: 12 }}>
           {q.status === 'draft' && <>
             {canEditDraft && <Link className="btn" to={`/quotations/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>}
             {canEditDraft && <button className="btn btn-primary" disabled={busy}
@@ -64,7 +64,7 @@ export function QuotationView() {
           {q.leadId && <Link className="btn btn-ghost" to={`/leads/${q.leadId}`}><Icon name="leads" size={15} />Lead</Link>}
           {q.customerId && <Link className="btn btn-ghost" to={`/customers/${q.customerId}`}><Icon name="customers" size={15} />Customer</Link>}
         </div>
-        {frozen && <div className="alert info" style={{ margin: '0 20px 14px' }}><Icon name="alert" size={17} /><div>Rates and totals are frozen. To change a price, create a revision.{q.statusNote ? ` Note: ${q.statusNote}` : ''}</div></div>}
+        {frozen && <div className="alert info"><Icon name="alert" size={17} /><div>Rates and totals are frozen. To change a price, create a revision.{q.statusNote ? ` Note: ${q.statusNote}` : ''}</div></div>}
         </div>
       </div>
       <div className="paper"><PrintSheet q={q} company={company} mode={mode} /></div>

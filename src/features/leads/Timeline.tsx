@@ -23,9 +23,9 @@ export function Timeline({ items, users }: { items: Interaction[]; users: UserMa
                 {i.type === 'stage_change' && i.fromStage && i.toStage && <span className="muted" style={{ fontWeight: 500 }}>{STAGE_LABEL[i.fromStage]} → {STAGE_LABEL[i.toStage]}</span>}
                 {i.type === 'site_visit' && i.visitAt && <span className="muted" style={{ fontWeight: 500 }}>visited {fmtDate(i.visitAt)}</span>}
               </div>
-              {i.outcome && <div className="tl-body"><b>Outcome:</b> {i.outcome}</div>}
+              {i.outcome && <div className="tl-body">Outcome: {i.outcome}</div>}
               {i.body && <div className="tl-body">{i.body}</div>}
-              <span className="tl-meta">{users[i.createdBy]?.displayName ?? 'Unknown'} · {fmtDate(i.createdAt)}</span>
+              <span className="tl-meta"><span>{users[i.createdBy]?.displayName ?? 'Unknown'}</span><span>{fmtDate(i.createdAt)}</span></span>
             </div>
           </li>
         );

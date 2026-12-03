@@ -19,13 +19,13 @@ export function CustomerList() {
   const n = (t: string) => live.filter((c) => !t || c.type === t).length;
   return (
     <>
-      <PageHeader title="Customers" sub={rows ? `${live.length} customer${live.length === 1 ? '' : 's'}${rows.length >= CUSTOMER_LIMIT ? ` (first ${CUSTOMER_LIMIT}, A–Z)` : ''}` : undefined}
+      <PageHeader title="Customers" sub={rows ? `${live.length} customer${live.length === 1 ? '' : 's'}${rows.length >= CUSTOMER_LIMIT ? `, showing the first ${CUSTOMER_LIMIT} A to Z` : ''}` : undefined}
         actions={<Link className="btn btn-primary" to="/customers/new"><Icon name="plus" size={16} />New customer</Link>} />
       <div className="tabs" role="tablist">
-        {([['', 'All'], ['individual', 'Individuals (B2C)'], ['company', 'Companies (B2B)']] as const).map(([v, label]) => (
+        {([['', 'All'], ['individual', 'Individuals'], ['company', 'Companies and societies']] as const).map(([v, label]) => (
           <button key={v} role="tab" aria-selected={type === v} className={type === v ? 'on' : ''} onClick={() => setType(v)}>{label}<span className="n">{n(v)}</span></button>))}
       </div>
-      <div className="toolbar"><div className="search"><Icon name="search" size={16} /><input placeholder="Search name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div className="toolbar"><div className="search"><Icon name="search" size={16} /><input placeholder="Search name, phone or company" aria-label="Search name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       <Alert>{err}</Alert>
       {!rows && !err && <Loading />}
       {rows && (
@@ -36,7 +36,7 @@ export function CustomerList() {
               <td><div className="person"><Avatar name={c.companyName ?? c.name} /><div>
                 <Link className="primary" to={`/customers/${c.id}`}>{c.companyName ?? c.name}</Link>
                 {c.companyName && <div className="secondary">{c.name}</div>}</div></div></td>
-              <td><span className={`badge plain ${c.type === 'company' ? 't-b2b' : 't-b2c'}`}>{c.type === 'company' ? 'B2B' : 'B2C'}</span></td>
+              <td className="muted">{c.type === 'company' ? 'Company' : 'Individual'}</td>
               <td className="num">{c.phone}</td><td className="muted">{c.city ?? '—'}</td><td className="num muted">{c.gstin ?? '—'}</td></tr>))}</tbody></table></div>
             : <Empty icon="customers" title={live.length ? 'No matches' : 'No customers yet'} text={live.length ? 'Try a different search.' : 'Convert a lead or add a customer directly.'} />}
         </div>)}

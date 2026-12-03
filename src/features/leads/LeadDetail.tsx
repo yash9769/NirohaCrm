@@ -5,7 +5,7 @@ import { fmtDate, useUsers } from '../../firebase/data';
 import { formatINR, rupeesToPaise } from '../../domain/money';
 import { STAGES, STAGE_LABEL, type Interaction, type InteractionType, type Lead, type Quotation, type Stage } from '../../domain/types';
 import { Icon, type IconName } from '../../components/Icon';
-import { Alert, Card, DueChip, Loading, PageHeader, QuoteBadge, StageBadge, Empty } from '../../components/ui';
+import { Alert, DueChip, Loading, PageHeader, QuoteBadge, Empty } from '../../components/ui';
 import { convertLead } from '../customers/api';
 import { fetchQuotationsFor } from '../quotations/api';
 import { addInteraction, changeStage, fetchInteractions, fetchLead, setFollowUp } from './api';
@@ -86,8 +86,8 @@ export function LeadDetail() {
   if (lead === null) return <><Alert>{err}</Alert><Empty icon="leads" title="Lead not found" action={<Link className="btn" to="/leads">Back to leads</Link>} /></>;
   return (
     <>
-      <PageHeader back={{ to: '/leads', label: 'Leads' }} title={lead.name} badge={<StageBadge stage={lead.stage} />}
-        sub={[lead.companyName, lead.city, lead.source && `via ${lead.source}`].filter(Boolean).join(' · ')}
+      <PageHeader back={{ to: '/leads', label: 'All leads' }} title={lead.name}
+        sub={<>{lead.companyName && <span>{lead.companyName}</span>}{lead.city && <span>{lead.city}</span>}{lead.source && <span>Came via {lead.source.toLowerCase()}</span>}</>}
         actions={<>
           {lead.customerId
             ? <Link className="btn" to={`/customers/${lead.customerId}`}><Icon name="customers" size={16} />View customer</Link>
@@ -96,26 +96,23 @@ export function LeadDetail() {
           <Link className="btn btn-primary" to={`/quotations/new?leadId=${id}`}><Icon name="quote" size={16} />Create quotation</Link>
         </>} />
       <Alert>{err}</Alert>
-      <div className="card" style={{ marginBottom: 18 }}>
-        {lead.stage === 'lost' && <div className="lost-banner"><Icon name="x" size={16} />Lost{lead.lostReason ? ` — ${lead.lostReason}` : ''}</div>}
-        {lead.stage === 'won' && lead.wonValue != null && <div className="alert ok" style={{ margin: '14px 20px 0' }}><Icon name="check" size={17} /><div>Won for <b>{formatINR(lead.wonValue)}</b>{lead.wonAt ? ` on ${fmtDate(lead.wonAt, false)}` : ''}</div></div>}
-        <Stepper stage={lead.stage} />
-      </div>
+      {lead.stage === 'lost' && <div className="banner lost"><Icon name="x" size={16} />Lost{lead.lostReason ? `: ${lead.lostReason}` : ''}</div>}
+      {lead.stage === 'won' && lead.wonValue != null && <div className="banner won"><Icon name="check" size={16} />Won for {formatINR(lead.wonValue)}{lead.wonAt ? ` on ${fmtDate(lead.wonAt, false)}` : ''}</div>}
+      <Stepper stage={lead.stage} />
       <div className="cols">
         <div className="stack">
-          <Card title="Details">
-            <div className="kv">
-              <div><span>Phone</span><b><a href={`tel:${lead.phone}`}>{lead.phone}</a></b></div>
-              <div><span>Email</span><b>{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : '—'}</b></div>
-              <div><span>System size</span><b>{lead.systemSizeKw ? `${lead.systemSizeKw} kW` : '—'}</b></div>
-              <div><span>Type</span><b>{lead.customerType === 'company' ? 'Company / society' : 'Individual'}</b></div>
-              <div className="full"><span>Address</span><b>{[lead.address, lead.city].filter(Boolean).join(', ') || '—'}</b></div>
-              <div><span>Created</span><b>{fmtDate(lead.createdAt, false)} by {users[lead.createdBy]?.displayName ?? '—'}</b></div>
-              <div><span>Last updated</span><b>{fmtDate(lead.updatedAt)}</b></div>
-              {lead.notes && <div className="full"><span>Notes</span><div className="note">{lead.notes}</div></div>}
-            </div>
-          </Card>
-          <Card title="Activity" sub="Every call, visit and stage change, newest first">
+          <dl className="kv">
+            <div><dt>Phone</dt><dd><a href={`tel:${lead.phone}`}>{lead.phone}</a></dd></div>
+            <div><dt>Email</dt><dd>{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : 'Not given'}</dd></div>
+            <div><dt>System size</dt><dd>{lead.systemSizeKw ? <span className="kw">{lead.systemSizeKw} kW</span> : 'Not known yet'}</dd></div>
+            <div><dt>Customer type</dt><dd>{lead.customerType === 'company' ? 'Company or society' : 'Home owner'}</dd></div>
+            <div className="full"><dt>Site address</dt><dd>{[lead.address, lead.city].filter(Boolean).join(', ') || 'Not given'}</dd></div>
+            <div><dt>Added</dt><dd>{fmtDate(lead.createdAt, false)} by {users[lead.createdBy]?.displayName ?? 'someone'}</dd></div>
+            <div><dt>Last updated</dt><dd>{fmtDate(lead.updatedAt)}</dd></div>
+            {lead.notes && <div className="full"><dt>Notes</dt><dd className="note">{lead.notes}</dd></div>}
+          </dl>
+          <section className="section" aria-labelledby="act-h">
+            <div className="section-head"><h2 id="act-h">Activity</h2><span className="sub">Newest first</span></div>
             <form className="composer" onSubmit={doLog} aria-label="Log interaction">
               <div className="types" role="group" aria-label="Interaction type">
                 {LOGGABLE.map(([t, label, icon]) => (
@@ -123,41 +120,44 @@ export function LeadDetail() {
               </div>
               {type === 'site_visit' && <div className="form-grid">
                 <label className="field">Visit date and time<input type="datetime-local" value={visitAt} onChange={(e) => setVisitAt(e.target.value)} /></label>
-                <label className="field">Outcome<input placeholder="e.g. roof suitable, 5 kW" value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label></div>}
-              <textarea rows={2} placeholder={type === 'site_visit' ? 'What did you find on site?' : 'What happened?'} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
-              <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Log {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
+                <label className="field">Outcome<input placeholder="For example: roof suits 5 kW, no shadow" value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label></div>}
+              <textarea rows={2} placeholder={type === 'site_visit' ? 'What did you find on site?' : 'What was said or agreed?'} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
+              <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
             </form>
             <Timeline items={items} users={users} />
-          </Card>
+          </section>
         </div>
-        <div className="stack sticky">
-          <Card title="Move stage">
+        <aside className="panel sticky" aria-label="Lead actions">
+          <section>
+            <h3>Move stage</h3>
             <form onSubmit={doStage} style={{ display: 'grid', gap: 10 }} aria-label="Move stage">
               <select value={to} onChange={(e) => setTo(e.target.value as Stage)} aria-label="New stage">
                 {STAGES.filter((s) => s !== lead.stage).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>
-              {to === 'lost' && <input placeholder="Reason lost (required)" value={lostReason} onChange={(e) => setLostReason(e.target.value)} required />}
-              {to === 'won' && <input placeholder="Won value in ₹ (required)" inputMode="decimal" value={wonVal} onChange={(e) => setWonVal(e.target.value)} required />}
-              <input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+              {to === 'lost' && <input placeholder="Why was it lost? (required)" aria-label="Reason lost" value={lostReason} onChange={(e) => setLostReason(e.target.value)} required />}
+              {to === 'won' && <input placeholder="Order value in ₹ (required)" inputMode="decimal" value={wonVal} onChange={(e) => setWonVal(e.target.value)} required aria-label="Won value" />}
+              <input placeholder="Note (optional)" aria-label="Note about this stage change" value={note} onChange={(e) => setNote(e.target.value)} />
               <button className="btn btn-primary" disabled={busy}>Move to {STAGE_LABEL[to]}</button>
             </form>
-          </Card>
-          <Card title="Follow-up">
+          </section>
+          <section>
+            <h3>Next follow-up</h3>
             {lead.nextFollowUpAt
-              ? <div style={{ marginBottom: 12 }}><DueChip at={lead.nextFollowUpAt} /> <span className="muted">{fmtDate(lead.nextFollowUpAt)}</span>
-                {lead.nextFollowUpNote && <p style={{ marginTop: 6 }}>{lead.nextFollowUpNote}</p>}</div>
-              : <p className="muted" style={{ marginBottom: 12 }}>No follow-up scheduled.</p>}
+              ? <div style={{ marginBottom: 12 }}><DueChip at={lead.nextFollowUpAt} /><div className="muted" style={{ fontSize: 14 }}>{fmtDate(lead.nextFollowUpAt)}</div>
+                {lead.nextFollowUpNote && <p style={{ marginTop: 4 }}>{lead.nextFollowUpNote}</p>}</div>
+              : <p className="muted" style={{ marginBottom: 12 }}>None scheduled.</p>}
             <form onSubmit={doFollow} style={{ display: 'grid', gap: 10 }} aria-label="Follow-up">
               <input type="datetime-local" value={fu} onChange={(e) => setFu(e.target.value)} aria-label="Follow-up date and time" />
-              <input placeholder="What to follow up on" value={fuNote} onChange={(e) => setFuNote(e.target.value)} />
+              <input placeholder="What to follow up on" value={fuNote} onChange={(e) => setFuNote(e.target.value)} aria-label="Follow-up note" />
               <button className="btn" disabled={busy || (!fu && !lead.nextFollowUpAt)}>{fu ? 'Schedule follow-up' : 'Clear follow-up'}</button>
             </form>
-          </Card>
-          <Card title="Quotations" actions={<Link className="btn btn-sm" to={`/quotations/new?leadId=${id}`}><Icon name="plus" size={14} />New</Link>}>
+          </section>
+          <section>
+            <h3>Quotations <Link className="btn btn-sm btn-ghost" to={`/quotations/new?leadId=${id}`}><Icon name="plus" size={14} />New</Link></h3>
             {quotes.length ? <ul className="list">{quotes.map((q) => (
               <li key={q.id}><Link to={`/quotations/${q.id}`}><b>{q.number ?? 'Draft'}</b></Link><span className="num">{formatINR(q.totals.grandTotal)}</span><QuoteBadge status={q.status} /></li>))}</ul>
               : <p className="muted">No quotations yet.</p>}
-          </Card>
-        </div>
+          </section>
+        </aside>
       </div>
     </>
   );

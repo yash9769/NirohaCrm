@@ -62,10 +62,10 @@ export function Users() {
           <tbody>{rows.map((r) => (
             <tr key={r.id}>
               <td><div className="person"><Avatar name={r.displayName} /><div><div className="primary">{r.displayName}{r.id === user?.uid && <span className="subtle"> (you)</span>}</div><div className="secondary">{r.email}</div></div></div></td>
-              <td>{r.id === user?.uid ? <span className={`badge plain t-${r.role}`}>{r.role === 'admin' ? 'Admin' : 'Staff'}</span>
+              <td>{r.id === user?.uid ? <span className={`tag ${r.role}`}>{r.role === 'admin' ? 'Admin' : 'Staff'}</span>
                 : <select style={{ width: 110, height: 32 }} value={r.role} onChange={(e) => patch(r.id, { role: e.target.value as Role })} aria-label={`Role for ${r.displayName}`}>
                   <option value="staff">Staff</option><option value="admin">Admin</option></select>}</td>
-              <td><span className={`badge ${r.active ? 't-active' : 't-inactive'}`}>{r.active ? 'Active' : 'Deactivated'}</span></td>
+              <td><span className={`tag ${r.active ? 'active' : 'inactive'}`}>{r.active ? 'Active' : 'Deactivated'}</span></td>
               <td className="r">{r.id !== user?.uid && <button className={`btn btn-sm${r.active ? ' btn-danger' : ''}`} onClick={() => patch(r.id, { active: !r.active })}>{r.active ? 'Deactivate' : 'Activate'}</button>}</td>
             </tr>))}
           </tbody>

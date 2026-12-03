@@ -5,7 +5,7 @@ import { useUsers } from '../../firebase/data';
 import { formatINR } from '../../domain/money';
 import type { Interaction, InteractionType, Lead, Quotation } from '../../domain/types';
 import { Icon, type IconName } from '../../components/Icon';
-import { Alert, Avatar, Card, Empty, Loading, PageHeader, QuoteBadge, StageBadge } from '../../components/ui';
+import { Alert, Avatar, Empty, Loading, PageHeader, QuoteBadge, StageBadge } from '../../components/ui';
 import { addInteraction, fetchInteractions } from '../leads/api';
 import { Timeline } from '../leads/Timeline';
 import { fetchQuotationsFor } from '../quotations/api';
@@ -43,52 +43,56 @@ export function CustomerDetail() {
   const title = c.companyName ?? c.name;
   return (
     <>
-      <PageHeader back={{ to: '/customers', label: 'Customers' }} title={title}
-        badge={<span className={`badge plain ${c.type === 'company' ? 't-b2b' : 't-b2c'}`}>{c.type === 'company' ? 'B2B' : 'B2C'}</span>}
-        sub={c.companyName ? `Contact: ${c.name}` : c.city}
+      <PageHeader back={{ to: '/customers', label: 'All customers' }} title={title}
+        sub={<><span>{c.type === 'company' ? 'Company or society' : 'Individual'}</span>{c.companyName && <span>Contact: {c.name}</span>}{c.city && <span>{c.city}</span>}</>}
         actions={<><Link className="btn" to={`/customers/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
           <Link className="btn btn-primary" to={`/quotations/new?customerId=${id}`}><Icon name="quote" size={16} />Create quotation</Link></>} />
       <Alert>{err}</Alert>
       <div className="cols">
         <div className="stack">
-          <Card title="Details">
-            <div className="kv">
-              <div><span>Phone</span><b><a href={`tel:${c.phone}`}>{c.phone}</a></b></div>
-              <div><span>Email</span><b>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</b></div>
-              <div className="full"><span>Address</span><b>{[c.address, c.city, c.pincode].filter(Boolean).join(', ') || '—'}</b></div>
-              <div><span>GSTIN</span><b className="num">{c.gstin ?? '—'}</b></div>
-              <div><span>PAN</span><b className="num">{c.pan ?? '—'}</b></div>
-              {c.notes && <div className="full"><span>Notes</span><div className="note">{c.notes}</div></div>}
-            </div>
-          </Card>
-          {c.contacts && c.contacts.length > 0 && <Card title="Contact persons">
+          <dl className="kv">
+            <div><dt>Phone</dt><dd><a href={`tel:${c.phone}`}>{c.phone}</a></dd></div>
+            <div><dt>Email</dt><dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : 'Not given'}</dd></div>
+            <div className="full"><dt>Address</dt><dd>{[c.address, c.city, c.pincode].filter(Boolean).join(', ') || 'Not given'}</dd></div>
+            <div><dt>GSTIN</dt><dd className="num">{c.gstin ?? 'Not given'}</dd></div>
+            <div><dt>PAN</dt><dd className="num">{c.pan ?? 'Not given'}</dd></div>
+            {c.notes && <div className="full"><dt>Notes</dt><dd className="note">{c.notes}</dd></div>}
+          </dl>
+          {c.contacts && c.contacts.length > 0 && <section className="section" aria-labelledby="cp-h">
+            <div className="section-head"><h2 id="cp-h">Contact persons</h2></div>
             <ul className="list">{c.contacts.map((p, i) => (
-              <li key={i}><div className="person"><Avatar name={p.name} /><div><b>{p.name}</b><div className="subtle">{p.designation}</div></div></div>
-                <div className="r muted">{p.phone && <div>{p.phone}</div>}{p.email && <div>{p.email}</div>}</div></li>))}</ul>
-          </Card>}
-          <Card title="Communication history" sub="Calls, messages and documents with this customer">
+              <li key={i}><div className="person"><Avatar name={p.name} /><div><b>{p.name}</b>{p.designation && <div className="subtle">{p.designation}</div>}</div></div>
+                <div className="r muted">{p.phone && <div><a href={`tel:${p.phone}`}>{p.phone}</a></div>}{p.email && <div>{p.email}</div>}</div></li>))}</ul>
+          </section>}
+          <section className="section" aria-labelledby="ch-h">
+            <div className="section-head"><h2 id="ch-h">Communication history</h2><span className="sub">Newest first</span></div>
             <form className="composer" onSubmit={log} aria-label="Log communication">
-              <div className="types" role="group">{LOGGABLE.map(([t, label, icon]) => (
+              <div className="types" role="group" aria-label="Communication type">{LOGGABLE.map(([t, label, icon]) => (
                 <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}</div>
               <textarea rows={2} placeholder="What was discussed?" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
-              <div className="row"><button className="btn btn-primary btn-sm">Log communication</button></div>
+              <div className="row"><button className="btn btn-primary btn-sm">Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
             </form>
             <Timeline items={items} users={users} />
-          </Card>
+          </section>
         </div>
-        <div className="stack sticky">
-          <Card title="Quotations" actions={<Link className="btn btn-sm" to={`/quotations/new?customerId=${id}`}><Icon name="plus" size={14} />New</Link>}>
+        <aside className="panel sticky" aria-label="Linked records">
+          <section>
+            <h3>Quotations <Link className="btn btn-sm btn-ghost" to={`/quotations/new?customerId=${id}`}><Icon name="plus" size={14} />New</Link></h3>
             {quotes.length ? <ul className="list">{quotes.map((x) => (
               <li key={x.id}><Link to={`/quotations/${x.id}`}><b>{x.number ?? 'Draft'}</b></Link><span className="num">{formatINR(x.totals.grandTotal)}</span><QuoteBadge status={x.status} /></li>))}</ul>
               : <p className="muted">No quotations yet.</p>}
-          </Card>
-          <Card title="Leads">
+          </section>
+          <section>
+            <h3>Leads</h3>
             {leads.length ? <ul className="list">{leads.map((l) => (
-              <li key={l.id}><Link to={`/leads/${l.id}`}>{l.name}{l.systemSizeKw ? ` · ${l.systemSizeKw} kW` : ''}</Link><StageBadge stage={l.stage} /></li>))}</ul>
+              <li key={l.id}><Link to={`/leads/${l.id}`}>{l.name}</Link><StageBadge stage={l.stage} /></li>))}</ul>
               : <p className="muted">No linked leads.</p>}
-          </Card>
-          <Card title="Bills"><p className="muted">Bills will appear here once billing is set up.</p></Card>
-        </div>
+          </section>
+          <section>
+            <h3>Bills</h3>
+            <p className="muted">Bills will be listed here once billing is switched on.</p>
+          </section>
+        </aside>
       </div>
     </>
   );

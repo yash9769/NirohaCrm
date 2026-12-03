@@ -6,10 +6,6 @@ import { Icon } from '../../components/Icon';
 import { Alert, DueChip, Empty, Loading, PageHeader, StageBadge } from '../../components/ui';
 import { fetchLeads, LEAD_LIMIT } from './api';
 
-const LANE_COLOR: Record<Stage, string> = {
-  new_lead: '#5b6b85', contacted: '#1f6fd1', site_visit: '#6a4ce2', quotation_sent: '#d99000', negotiation: '#e0661f', won: '#0e7a55', lost: '#a05a5a',
-};
-
 export function LeadList() {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
@@ -33,17 +29,17 @@ export function LeadList() {
 
   return (
     <>
-      <PageHeader title="Leads" sub={leads ? `${leads.length} lead${leads.length === 1 ? '' : 's'}${leads.length >= LEAD_LIMIT ? ` (most recent ${LEAD_LIMIT})` : ''}` : undefined}
+      <PageHeader title="Leads" sub={leads ? `${leads.length} lead${leads.length === 1 ? '' : 's'}${leads.length >= LEAD_LIMIT ? `, showing the ${LEAD_LIMIT} most recently updated` : ''}` : undefined}
         actions={<Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link>} />
       <div className="toolbar">
-        <div className="search"><Icon name="search" size={16} /><input placeholder="Search name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="search"><Icon name="search" size={16} /><input placeholder="Search name, phone or company" aria-label="Search name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {view === 'list' && <select style={{ width: 180 }} value={stage} onChange={(e) => setStage(e.target.value as Stage | '')} aria-label="Stage">
           <option value="">All stages</option>{STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>}
         <button className={`chip-toggle${dueOnly ? ' on' : ''}`} onClick={() => setDueOnly(!dueOnly)} aria-pressed={dueOnly}><Icon name="clock" size={15} />Follow-up due</button>
         <span className="grow" />
         <div className="seg" role="group" aria-label="View">
-          <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}><Icon name="board" size={15} />Board</button>
-          <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><Icon name="list" size={15} />List</button>
+          <button className={view === 'board' ? 'on' : ''} aria-pressed={view === 'board'} onClick={() => setView('board')}><Icon name="board" size={15} />Board</button>
+          <button className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}><Icon name="list" size={15} />List</button>
         </div>
         <button className="btn btn-ghost" onClick={load} title="Reload from the database"><Icon name="refresh" size={15} />Refresh</button>
       </div>
@@ -56,7 +52,10 @@ export function LeadList() {
           const col = shown.filter((l) => l.stage === s);
           return (
             <div className="lane" key={s}>
-              <div className="lane-head"><span className="title" style={{ color: LANE_COLOR[s] }}><span className="dot" /><span style={{ color: 'var(--text)' }}>{STAGE_LABEL[s]}</span></span><span className="count">{col.length}</span></div>
+              <div className="lane-head">
+                <div className="title">{STAGE_LABEL[s]}<span>{col.length}</span></div>
+                <div className="kw-total">{col.reduce((a, l) => a + (l.systemSizeKw ?? 0), 0) ? `${Number(col.reduce((a, l) => a + (l.systemSizeKw ?? 0), 0).toFixed(1))} kW` : 'No size yet'}</div>
+              </div>
               {col.map((l) => (
                 <Link className="deal" key={l.id} to={`/leads/${l.id}`}>
                   <div className="name">{l.name}</div>

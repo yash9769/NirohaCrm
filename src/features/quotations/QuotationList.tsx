@@ -26,7 +26,7 @@ export function QuotationList() {
       <div className="tabs" role="tablist">{TABS.map(([v, label]) => (
         <button key={v} role="tab" aria-selected={status === v} className={status === v ? 'on' : ''} onClick={() => setStatus(v)}>{label}
           <span className="n">{(rows ?? []).filter((r) => !v || r.status === v).length}</span></button>))}</div>
-      <div className="toolbar"><div className="search"><Icon name="search" size={16} /><input placeholder="Search number or customer" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div className="toolbar"><div className="search"><Icon name="search" size={16} /><input placeholder="Search number or customer" aria-label="Search number or customer" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       <Alert>{err}</Alert>
       {!rows && !err && <Loading />}
       {rows && <div className="card">

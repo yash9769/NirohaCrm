@@ -49,7 +49,7 @@ export function Catalog() {
       <PageHeader title="Component catalog" sub={admin ? 'Prices here are used for new quotations. Issued quotations keep their own rates.' : 'Current prices used for new quotations.'}
         actions={admin && <button className="btn btn-primary" onClick={() => edit('new')}><Icon name="plus" size={16} />New component</button>} />
       <div className="toolbar">
-        <div className="search"><Icon name="search" size={16} /><input placeholder="Search components" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="search"><Icon name="search" size={16} /><input placeholder="Search components" aria-label="Search components" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select style={{ width: 230 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
         {admin && <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>}
       </div>
@@ -58,11 +58,11 @@ export function Catalog() {
       {rows && !shown.length && <div className="card"><Empty icon="box" title={rows.length ? 'No matches' : 'Catalog is empty'} text={rows.length ? 'Try a different search.' : 'Add panels, inverters, structure, cabling and labour with their current rates.'} /></div>}
       {rows && shown.length > 0 && (cat ? [cat] : cats).filter((c) => shown.some((x) => x.category === c)).map((c) => (
         <div className="card" key={c} style={{ marginBottom: 16 }}>
-          <div className="card-head" style={{ paddingBottom: 10 }}><h2>{c}</h2><span className="subtle">{shown.filter((x) => x.category === c).length} item(s)</span></div>
+          <div className="card-head" style={{ paddingBottom: 10 }}><h2>{c}</h2><span className="subtle">{shown.filter((x) => x.category === c).length} {shown.filter((x) => x.category === c).length === 1 ? 'item' : 'items'}</span></div>
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Component</th><th>Unit</th><th className="r">Rate</th><th>HSN</th><th className="r">GST</th>{admin && <th className="r">Actions</th>}</tr></thead>
             <tbody>{shown.filter((x) => x.category === c).map((x) => (<tr key={x.id} style={x.active ? undefined : { opacity: .55 }}>
-              <td><span className="primary">{x.name}</span>{!x.active && <span className="badge plain t-inactive" style={{ marginLeft: 8 }}>Inactive</span>}</td>
+              <td><span className="primary">{x.name}</span>{!x.active && <span className="tag inactive" style={{ marginLeft: 8 }}>Not in use</span>}</td>
               <td className="muted">{x.unit}</td><td className="r"><b>{formatINR(x.rate)}</b></td><td className="num muted">{x.hsn || '—'}</td><td className="r">{x.gstRate != null ? `${x.gstRate}%` : '—'}</td>
               {admin && <td className="r" style={{ whiteSpace: 'nowrap' }}><button className="btn btn-sm" onClick={() => edit(x)}><Icon name="edit" size={14} />Edit</button>{' '}
                 <button className="btn btn-sm btn-ghost" onClick={() => showHistory(x)}><Icon name="history" size={14} />History</button></td>}</tr>))}</tbody></table></div>

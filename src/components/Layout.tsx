@@ -24,6 +24,7 @@ export function Layout() {
   );
   return (
     <div className={`app${open ? ' nav-open' : ''}`}>
+      <a className="skip" href="#main">Skip to content</a>
       <header className="topbar no-print">
         <button className="icon-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" size={22} /></button>
         <Brand />
@@ -31,9 +32,9 @@ export function Layout() {
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar no-print"><div className="sidebar-inner">
         <Brand />
-        <nav className="nav">
+        <nav className="nav" aria-label="Main">
           {MAIN.map(link)}
-          {admin && <><div className="nav-section">Admin</div>
+          {admin && <><div className="nav-sep" role="separator" />
             {link(['/users', 'Users', 'shield'])}{link(['/settings', 'Settings', 'settings'])}</>}
         </nav>
         <div className="me">
@@ -42,7 +43,7 @@ export function Layout() {
           <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out"><Icon name="logout" size={18} /></button>
         </div>
       </div></aside>
-      <main className="content"><div className="page"><Outlet /></div></main>
+      <main className="content" id="main" tabIndex={-1}><div className="page"><Outlet /></div></main>
     </div>
   );
 }

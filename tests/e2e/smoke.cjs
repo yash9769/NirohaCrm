@@ -23,10 +23,11 @@ async function seedAdmin() {
   assert.ok(res.ok, 'seed admin doc');
 }
 
+let stopServer = () => {};
 (async () => {
   // own process group, so the server (not just a wrapper) is stopped at the end
   const server = spawn('node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
-  const stopServer = () => { try { process.kill(-server.pid, 'SIGTERM'); } catch { /* already gone */ } };
+  stopServer = () => { try { process.kill(-server.pid, 'SIGTERM'); } catch { /* already gone */ } };
   try {
     await seedAdmin();
     // wait until the preview server really serves the app (not just any response)
@@ -44,7 +45,7 @@ async function seedAdmin() {
 
     const nav = (label) => page.click(`.nav a:has-text("${label}")`);
     const login = async (email, pw, name) => {
-      await page.waitForSelector('h1:has-text("Welcome back")');
+      await page.waitForSelector('h1:has-text("Sign in")');
       await page.waitForTimeout(300);
       await page.fill('input[type=email]', email);
       await page.fill('input[type=password]', pw);
@@ -79,7 +80,7 @@ async function seedAdmin() {
     await page.click(`${move} button`);
     await page.waitForSelector('.timeline >> text=New Lead → Contacted');
     await page.selectOption(`${move} select`, 'won');
-    await page.fill(`${move} input[placeholder^="Won value"]`, '350000');
+    await page.fill(`${move} input[aria-label="Won value"]`, '350000');
     await page.click(`${move} button`);
     await page.waitForSelector('.timeline >> text=Contacted → Won');
     await page.waitForSelector('text=₹3,50,000.00');
@@ -108,7 +109,7 @@ async function seedAdmin() {
     await page.click('.composer .row button');
     await page.waitForSelector('.timeline >> text=Sent brochure on WhatsApp');
     await nav('Customers');
-    await page.waitForSelector('td:has-text("B2B")');
+    await page.waitForSelector('td:has-text("Company")');
 
     // catalog: admin creates a component, changes the rate -> rate history gets a second entry
     await nav('Catalog');
@@ -131,8 +132,8 @@ async function seedAdmin() {
 
     // dashboard shows the won deal
     await nav('Dashboard');
-    await page.waitForSelector('.kpi:has-text("Revenue won this FY") .value:has-text("₹3,50,000")');
-    await page.waitForSelector('.kpi:has-text("1 deal since 1 April")');
+    await page.waitForSelector('.headline-2:has-text("Won since 1 April: ₹3,50,000 from 1 system (5 kW)")');
+    await page.waitForSelector('.hbar:has-text("Won") .val:has-text("5")');
 
     // settings + backup download
     await nav('Settings');
@@ -211,7 +212,7 @@ async function seedAdmin() {
     await page.waitForSelector('h1:has-text("QT/")');
     assert.match(await page.innerText('.page-head h1'), /0002/);   // gapless numbering continues
     await nav('Quotations');
-    await page.click('tr:has(.q-draft) a');                           // admin's override draft
+    await page.click('tr:has(.tag.draft) a');                           // admin's override draft
     await page.waitForSelector('text=only an admin can edit or issue it');
     assert.equal(await page.locator('button:has-text("Issue quotation")').count(), 0, 'override draft is admin-only to issue');
     assert.equal(await page.locator('.page a:has-text("Edit")').count(), 0, 'staff cannot edit the admin draft');

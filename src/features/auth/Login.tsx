@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../../firebase/init';
 import { useAuth } from './AuthContext';
-import { Icon, SunMark } from '../../components/Icon';
-import { Alert } from '../../components/ui';
+import { SunMark } from '../../components/Icon';
+import { Alert, usePageTitle } from '../../components/ui';
 
 export function Login() {
+  usePageTitle('Sign in');
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,22 +26,17 @@ export function Login() {
   }
   return (
     <main className="login">
-      <section className="login-art">
-        <div className="brand"><span className="brand-mark"><SunMark /></span><div className="brand-text"><b>Niroha</b><span>Solar Solutions</span></div></div>
+      <section className="login-art" aria-hidden="true">
+        <span className="sun"><SunMark size={64} /></span>
         <div>
-          <h2>From first enquiry to a signed solar quotation.</h2>
-          <p>Leads, site visits, customers, quotations and bills in one place.</p>
-          <ul>
-            <li><Icon name="check" />Pipeline with full history of every call and visit</li>
-            <li><Icon name="check" />Quotations priced from your own catalog</li>
-            <li><Icon name="check" />Detailed or summary print, GST-ready</li>
-          </ul>
+          <h2>Niroha Solar</h2>
+          <p>Leads, site visits and quotations for the Niroha Solar Solutions team in Belapur.</p>
         </div>
-        <small style={{ color: '#9fc6b6' }}>Niroha Ecotech Foundation · Belapur, Navi Mumbai</small>
+        <small>Niroha Ecotech Foundation, Navi Mumbai</small>
       </section>
       <section className="login-form">
         <form onSubmit={submit}>
-          <div><h1>Welcome back</h1><p className="muted" style={{ marginTop: 6 }}>Sign in to Niroha Solar CRM</p></div>
+          <div><h1>Sign in</h1><p className="muted" style={{ marginTop: 4 }}>Use the email your administrator set up for you.</p></div>
           {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
           <label className="field">Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" /></label>
           <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>

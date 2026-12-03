@@ -150,8 +150,8 @@ export function QuotationBuilder() {
               {rows.length > 0 && result ? <div className="table-wrap" style={{ margin: '0 -20px' }}><table className="table">
                 <thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th className="r">Amount</th><th /></tr></thead>
                 <tbody>{rows.map((r, i) => (<tr key={i}>
-                  <td><div className="primary">{r.name}</div><div className="secondary">{r.unit}{gstEnabled && r.hsn ? ` · HSN ${r.hsn}` : ''}{gstEnabled ? ` · GST ${r.gstRate}%` : ''}</div>
-                    {result.lines[i].rateSource === 'override' && <span className="override">Rate changed · catalog {formatINR(r.catalogRate)}</span>}</td>
+                  <td><div className="primary">{r.name}</div><div className="secondary">Per {r.unit}{gstEnabled && r.hsn ? `, HSN ${r.hsn}` : ''}{gstEnabled ? `, GST ${r.gstRate}%` : ''}</div>
+                    {result.lines[i].rateSource === 'override' && <span className="override">Rate changed from catalog {formatINR(r.catalogRate)}</span>}</td>
                   <td><input className="qty-input" inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} aria-label={`Quantity of ${r.name}`} /></td>
                   <td><input className="rate-input" inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}
                     onChange={(e) => setRow(i, { rateStr: e.target.value })} aria-label={`Rate of ${r.name}`} /></td>

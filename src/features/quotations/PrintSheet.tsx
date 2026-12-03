@@ -20,7 +20,7 @@ export function PrintSheet({ q, company, mode }: { q: Quotation; company: Compan
           <span className="brand-mark"><SunMark size={26} /></span>
           <div><h1>{company.name}</h1>
             {company.address && <div>{company.address}</div>}
-            <div>{[company.phone, company.email].filter(Boolean).join(' · ')}</div>
+            <div>{[company.phone, company.email].filter(Boolean).join(', ')}</div>
             {gst && company.gstin && <div>GSTIN: {company.gstin}</div>}</div>
         </div>
         <div className="right"><div className="doc-title">QUOTATION</div>
@@ -32,7 +32,7 @@ export function PrintSheet({ q, company, mode }: { q: Quotation; company: Compan
         <div className="box"><h4>Quotation for</h4>
           <b>{c.companyName ?? c.name}</b>{c.companyName && <div>Attn: {c.name}</div>}
           {c.address && <div>{c.address}</div>}
-          <div>{[c.phone, c.email].filter(Boolean).join(' · ')}</div>
+          <div>{[c.phone, c.email].filter(Boolean).join(', ')}</div>
           {gst && c.gstin && <div>GSTIN: {c.gstin}</div>}</div>
         <div className="box"><h4>System</h4>
           <b>{kw ? `${kw} kW ` : ''}Rooftop solar power system</b>
@@ -63,7 +63,7 @@ export function PrintSheet({ q, company, mode }: { q: Quotation; company: Compan
       <p className="words">{amountInWords(t.grandTotal)}</p>
       {q.notes && <section className="blk"><b>Notes</b><div className="pre">{q.notes}</div></section>}
       {q.terms && <section className="blk"><b>Terms and conditions</b><div className="pre">{q.terms}</div></section>}
-      {(company.bankName || company.bankAccount) && <section className="blk"><b>Bank details</b>{company.bankName} · A/c {company.bankAccount} · IFSC {company.bankIfsc}</section>}
+      {(company.bankName || company.bankAccount) && <section className="blk"><b>Bank details</b>{company.bankName}, account {company.bankAccount}, IFSC {company.bankIfsc}</section>}
       <footer className="sig">For <b>{company.name}</b><br /><br /><br />Authorised signatory</footer>
     </article>
   );
