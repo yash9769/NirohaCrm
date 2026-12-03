@@ -39,7 +39,9 @@ service cloud.firestore {
 
     // ───────────── users ─────────────
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      // Everyone active can read the directory (names for timelines / 'created by');
+      // a deactivated user can still read their own doc to see the 'no access' state.
+      allow read: if request.auth != null && (request.auth.uid == userId || isActive());
       // Admin adds staff/admin docs. The very first admin is created in the
       // Firebase console (console writes bypass rules).
       allow create: if isAdmin()

@@ -10,7 +10,7 @@ Conventions
 ## Collections
 ### `users/{uid}` — uid = Firebase Auth uid
 `email, displayName, role: 'admin'|'staff', active: bool, createdAt, createdBy`
-First admin is created by hand in the Firebase console (bootstrap). Anyone who self-registers in Auth has **no** users doc ⇒ no access.
+All active users can read the directory (names for timelines); only admin writes. First admin is created by hand in the Firebase console (bootstrap). Anyone who self-registers in Auth has **no** users doc ⇒ no access.
 
 ### `leads/{leadId}`
 `name, nameLower, phone, email?, customerType: 'individual'|'company', companyName?, address?, city?, pincode?, source?, systemSizeKw?, monthlyBill?, roofType?, notes?, stage, stageUpdatedAt?, lastStageChangeId?, assignedTo?(uid), nextFollowUpAt?, nextFollowUpNote?, customerId?, lostReason?, wonValue?(paise), wonAt?, archived?, createdBy, createdAt, updatedAt`

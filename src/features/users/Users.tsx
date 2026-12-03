@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { collection, doc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth';
-import { db, firebaseConfig } from '../../firebase/init';
+import { db, firebaseConfig, pointAuthAtEmulator } from '../../firebase/init';
 import { useAuth } from '../auth/AuthContext';
 import type { Role, UserProfile } from '../../domain/types';
 
@@ -26,8 +26,10 @@ export function Users() {
     e.preventDefault(); setErr('');
     const second = initializeApp(firebaseConfig, 'secondary-' + Date.now());
     try {
-      const cred = await createUserWithEmailAndPassword(getAuth(second), f.email.trim(), f.password);
-      await signOut(getAuth(second));
+      const secondAuth = getAuth(second);
+      pointAuthAtEmulator(secondAuth);
+      const cred = await createUserWithEmailAndPassword(secondAuth, f.email.trim(), f.password);
+      await signOut(secondAuth);
       await setDoc(doc(db, 'users', cred.user.uid), {
         email: f.email.trim(), displayName: f.displayName.trim(), role: f.role, active: true,
         createdAt: serverTimestamp(), createdBy: user!.uid,

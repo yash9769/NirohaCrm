@@ -13,7 +13,8 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "typecheck": "tsc -p .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "VITE_USE_EMULATOR=true VITE_FIREBASE_API_KEY=fake VITE_FIREBASE_AUTH_DOMAIN=localhost VITE_FIREBASE_PROJECT_ID=niroha-crm-test VITE_FIREBASE_APP_ID=1:1:web:1 vite build && firebase emulators:exec --only firestore,auth --project niroha-crm-test \"node tests/e2e/smoke.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

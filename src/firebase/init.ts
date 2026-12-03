@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
@@ -12,3 +12,11 @@ export const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+// Local development/testing against the Firebase emulators (never set in production builds).
+export const useEmulator = import.meta.env.VITE_USE_EMULATOR === 'true';
+export function pointAuthAtEmulator(a: Auth): void {
+  if (useEmulator) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
+}
+pointAuthAtEmulator(auth);
+if (useEmulator) connectFirestoreEmulator(db, '127.0.0.1', 8080);

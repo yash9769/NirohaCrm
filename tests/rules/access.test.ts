@@ -45,10 +45,12 @@ describe('users collection', () => {
   it('staff cannot create users', async () => {
     await assertFails(setDoc(doc(as(env, 'staff1'), 'users/new1'), newUser('staff1')));
   });
-  it('staff reads own doc but not others', async () => {
+  it('active users can read the user directory; inactive and strangers cannot read others', async () => {
     await assertSucceeds(getDoc(doc(as(env, 'staff1'), 'users/staff1')));
-    await assertFails(getDoc(doc(as(env, 'staff1'), 'users/staff2')));
+    await assertSucceeds(getDoc(doc(as(env, 'staff1'), 'users/staff2')));
     await assertSucceeds(getDoc(doc(as(env, 'admin1'), 'users/staff2')));
+    await assertFails(getDoc(doc(as(env, 'gone1'), 'users/staff2')));
+    await assertFails(getDoc(doc(as(env, 'stranger'), 'users/staff2')));
   });
   it('staff cannot promote themselves or edit their doc', async () => {
     await assertFails(updateDoc(doc(as(env, 'staff1'), 'users/staff1'), { role: 'admin' }));

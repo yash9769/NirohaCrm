@@ -1,0 +1,97 @@
+// End-to-end smoke test: real built app + real browser + Auth/Firestore emulators.
+// Run with: npm run test:e2e   (builds with emulator flag, starts emulators, runs this file)
+const { chromium } = require('playwright');
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+
+const PROJECT = 'niroha-crm-test';
+const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const PORT = 4173, URL = `http://127.0.0.1:${PORT}`;
+
+async function seedAdmin() {
+  const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@niroha.test', password: 'secret123', returnSecureToken: true }),
+  });
+  const { localId } = await r.json();
+  const f = (v) => ({ stringValue: v });
+  const res = await fetch(`${FS}/users/${localId}`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+    body: JSON.stringify({ fields: { email: f('admin@niroha.test'), displayName: f('Asha Admin'), role: f('admin'),
+      active: { booleanValue: true }, createdAt: { timestampValue: new Date().toISOString() }, createdBy: f('bootstrap') } }),
+  });
+  assert.ok(res.ok, 'seed admin doc');
+}
+
+(async () => {
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+  try {
+    await seedAdmin();
+    for (let i = 0; i < 50; i++) { try { await fetch(URL); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('dialog', (d) => d.accept());
+
+    // login
+    await page.goto(URL);
+    await page.fill('input[type=email]', 'admin@niroha.test');
+    await page.fill('input[type=password]', 'secret123');
+    await page.click('text=Sign in');
+    await page.waitForSelector('text=Asha Admin (admin)');
+
+    // create lead
+    await page.click('a:has-text("Leads")');
+    await page.click('text=+ New lead');
+    await page.fill('label:has-text("Contact name") input', 'Ramesh Patil');
+    await page.fill('label:has-text("Phone") input', '9820000000');
+    await page.fill('label:has-text("Expected system size") input', '5');
+    await page.click('button:has-text("Save")');
+    await page.waitForSelector('h2:has-text("Ramesh Patil")');
+    await page.waitForSelector('text=Lead created');
+
+    // log a site visit
+    await page.selectOption('form:has-text("Log interaction") select', 'site_visit');
+    await page.fill('form:has-text("Log interaction") input[placeholder^="Outcome"]', 'roof suitable');
+    await page.fill('form:has-text("Log interaction") textarea', 'Terrace RCC, no shadow');
+    await page.click('form:has-text("Log interaction") button');
+    await page.waitForSelector('text=outcome: roof suitable');
+
+    // stage change (rules require the matching history entry — the app writes both in one batch)
+    await page.selectOption('form:has-text("Move stage") select', 'contacted');
+    await page.click('form:has-text("Move stage") button');
+    await page.waitForSelector('text=New Lead → Contacted');
+    await page.selectOption('form:has-text("Move stage") select', 'won');
+    await page.fill('form:has-text("Move stage") input[placeholder^="Won value"]', '350000');
+    await page.click('form:has-text("Move stage") button');
+    await page.waitForSelector('text=Contacted → Won');
+    await page.waitForSelector('text=₹3,50,000.00');
+
+    // lost needs a reason: HTML required blocks submit; verify board placement instead
+    await page.click('a:has-text("Leads")');
+    await page.waitForSelector('.col:has(h4:has-text("Won (1)")) >> text=Ramesh Patil');
+
+    // user management: add staff, then confirm staff is blocked from the admin screen
+    await page.click('a:has-text("Users")');
+    await page.fill('input[placeholder="Full name"]', 'Sanjay Staff');
+    await page.fill('input[placeholder="Email"]', 'staff@niroha.test');
+    await page.fill('input[placeholder^="Temporary password"]', 'staffpass1');
+    await page.click('button:has-text("Add")');
+    await page.waitForSelector('td:has-text("staff@niroha.test")');
+    await page.click('text=Sign out');
+    await page.waitForSelector('h1:has-text("Niroha Solar CRM")');
+    await page.waitForTimeout(500);
+    await page.fill('input[type=email]', 'staff@niroha.test');
+    await page.fill('input[type=password]', 'staffpass1');
+    await page.click('text=Sign in');
+    await page.waitForSelector('text=Sanjay Staff (staff)');
+    assert.equal(await page.locator('a:has-text("Users")').count(), 0, 'staff must not see Users link');
+    await page.click('a:has-text("Leads")');
+    await page.waitForSelector('text=Ramesh Patil');
+
+    assert.deepEqual(errors, [], 'no uncaught page errors');
+    await browser.close();
+    console.log('E2E SMOKE OK');
+  } finally { server.kill(); }
+})().catch((e) => { console.error(e); process.exit(1); });
