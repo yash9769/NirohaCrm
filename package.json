@@ -1,0 +1,21 @@
+{
+  "name": "niroha-crm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Niroha Solar CRM, Quotation and Billing (Firebase Spark, static web app)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project niroha-crm-test \"vitest run --config vitest.rules.config.ts\"",
+    "emulators": "firebase emulators:start --only firestore --project niroha-crm-test"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.38.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
