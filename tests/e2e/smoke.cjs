@@ -27,119 +27,135 @@ async function seedAdmin() {
   const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
   try {
     await seedAdmin();
-    for (let i = 0; i < 50; i++) { try { await fetch(URL); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+    // wait until the preview server really serves the app (not just any response)
+    let up = false;
+    for (let i = 0; i < 150 && !up; i++) {
+      try { const r = await fetch(URL); up = r.ok && (await r.text()).includes('id="root"'); } catch { /* not yet */ }
+      if (!up) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.ok(up, 'preview server did not start');
     const browser = await chromium.launch();
     const page = await browser.newPage();
     const errors = []; globalThis.__page = page;
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('dialog', (d) => d.accept());
 
+    const nav = (label) => page.click(`.nav a:has-text("${label}")`);
+    const login = async (email, pw, name) => {
+      await page.waitForSelector('h1:has-text("Welcome back")');
+      await page.waitForTimeout(300);
+      await page.fill('input[type=email]', email);
+      await page.fill('input[type=password]', pw);
+      await page.click('button:has-text("Sign in")');
+      await page.waitForSelector(`.me b:has-text("${name}")`);
+    };
+
     // login
     await page.goto(URL);
-    await page.fill('input[type=email]', 'admin@niroha.test');
-    await page.fill('input[type=password]', 'secret123');
-    await page.click('text=Sign in');
-    await page.waitForSelector('text=Asha Admin (admin)');
+    await login('admin@niroha.test', 'secret123', 'Asha Admin');
 
     // create lead
-    await page.click('a:has-text("Leads")');
-    await page.click('text=+ New lead');
+    await nav('Leads');
+    await page.click('.page-head a:has-text("New lead")');
     await page.fill('label:has-text("Contact name") input', 'Ramesh Patil');
     await page.fill('label:has-text("Phone") input', '9820000000');
     await page.fill('label:has-text("Expected system size") input', '5');
-    await page.click('button:has-text("Save")');
-    await page.waitForSelector('h2:has-text("Ramesh Patil")');
-    await page.waitForSelector('text=Lead created');
+    await page.click('button:has-text("Save lead")');
+    await page.waitForSelector('h1:has-text("Ramesh Patil")');
+    await page.waitForSelector('.timeline >> text=Lead created');
 
     // log a site visit
-    await page.selectOption('form:has-text("Log interaction") select', 'site_visit');
-    await page.fill('form:has-text("Log interaction") input[placeholder^="Outcome"]', 'roof suitable');
-    await page.fill('form:has-text("Log interaction") textarea', 'Terrace RCC, no shadow');
-    await page.click('form:has-text("Log interaction") button');
-    await page.waitForSelector('text=outcome: roof suitable');
+    await page.click('.composer button:has-text("Site visit")');
+    await page.fill('.composer label:has-text("Outcome") input', 'roof suitable');
+    await page.fill('.composer textarea', 'Terrace RCC, no shadow');
+    await page.click('.composer .row button');
+    await page.waitForSelector('.timeline >> text=roof suitable');
 
-    // stage change (rules require the matching history entry — the app writes both in one batch)
-    await page.selectOption('form:has-text("Move stage") select', 'contacted');
-    await page.click('form:has-text("Move stage") button');
-    await page.waitForSelector('text=New Lead → Contacted');
-    await page.selectOption('form:has-text("Move stage") select', 'won');
-    await page.fill('form:has-text("Move stage") input[placeholder^="Won value"]', '350000');
-    await page.click('form:has-text("Move stage") button');
-    await page.waitForSelector('text=Contacted → Won');
+    // stage change (rules require the matching history entry; the app writes both in one batch)
+    const move = 'form[aria-label="Move stage"]';
+    assert.equal(await page.inputValue(`${move} select`), 'contacted', 'Move stage defaults to the next stage');
+    await page.click(`${move} button`);
+    await page.waitForSelector('.timeline >> text=New Lead → Contacted');
+    await page.selectOption(`${move} select`, 'won');
+    await page.fill(`${move} input[placeholder^="Won value"]`, '350000');
+    await page.click(`${move} button`);
+    await page.waitForSelector('.timeline >> text=Contacted → Won');
     await page.waitForSelector('text=₹3,50,000.00');
 
-    // lost needs a reason: HTML required blocks submit; verify board placement instead
-    await page.click('a:has-text("Leads")');
-    await page.waitForSelector('.col:has(h4:has-text("Won (1)")) >> text=Ramesh Patil');
+    // board placement
+    await nav('Leads');
+    await page.waitForSelector('.lane:has(.lane-head:has-text("Won")) .deal:has-text("Ramesh Patil")');
 
-    // convert lead to customer, then edit the customer (company details + GSTIN)
-    await page.click('.lead-card a:has-text("Ramesh Patil")');
+    // convert lead to customer, then edit the customer (company details + GSTIN + contact person)
+    await page.click('.deal:has-text("Ramesh Patil")');
     await page.click('button:has-text("Convert to customer")');
-    await page.waitForSelector('button:has-text("View customer")');
-    await page.click('button:has-text("View customer")');
-    await page.waitForSelector('h2:has-text("Ramesh Patil")');
-    await page.click('button:has-text("Edit")');
+    await page.click('a:has-text("View customer")');
+    await page.waitForSelector('h1:has-text("Ramesh Patil")');
+    await page.click('.page-head a:has-text("Edit")');
     await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Ramesh Patil'));
     await page.selectOption('label:has-text("Type") select', 'company');
     await page.fill('label:has-text("Company name") input', 'Patil Industries');
     await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
-    await page.click('button:has-text("+ Add contact person")');
-    await page.fill('input[placeholder="Name"]', 'Meena Patil');
-    await page.click('button:has-text("Save")');
-    await page.waitForSelector('text=GSTIN: 27ABCDE1234F1Z5');
+    await page.click('button:has-text("Add contact person")');
+    await page.fill('.form-section:has(h3:has-text("Other contact persons")) input >> nth=0', 'Meena Patil');
+    await page.click('button:has-text("Save customer")');
+    await page.waitForSelector('h1:has-text("Patil Industries")');
+    await page.waitForSelector('text=27ABCDE1234F1Z5');
     await page.waitForSelector('text=Meena Patil');
-    await page.fill('textarea >> nth=0', 'Sent brochure on WhatsApp');
-    await page.click('form:has-text("Log communication") button');
-    await page.waitForSelector('text=Sent brochure on WhatsApp');
-    await page.click('a:has-text("Customers")');
+    await page.fill('.composer textarea', 'Sent brochure on WhatsApp');
+    await page.click('.composer .row button');
+    await page.waitForSelector('.timeline >> text=Sent brochure on WhatsApp');
+    await nav('Customers');
     await page.waitForSelector('td:has-text("B2B")');
 
     // catalog: admin creates a component, changes the rate -> rate history gets a second entry
-    await page.click('a:has-text("Catalog")');
-    await page.click('button:has-text("+ New component")');
-    await page.fill('label:has-text("Name") input', 'Mono PERC 550W Panel');
-    await page.fill('label:has-text("Rate") input', '18000');
-    await page.fill('label:has-text("HSN") input', '85414300');
-    await page.fill('label:has-text("GST %") input', '12');
-    await page.click('form:has-text("New component") button:has-text("Save")');
+    await nav('Catalog');
+    await page.click('button:has-text("New component")');
+    await page.fill('.modal label:has-text("Name") input', 'Mono PERC 550W Panel');
+    await page.fill('.modal label:has-text("Rate") input', '18000');
+    await page.fill('.modal label:has-text("HSN") input', '85414300');
+    await page.fill('.modal label:has-text("GST %") input', '12');
+    await page.click('.modal button:has-text("Save")');
     await page.waitForSelector('td:has-text("₹18,000.00")');
-    await page.click('button:has-text("Edit")');
-    await page.fill('label:has-text("Rate") input', '17500.50');
-    await page.click('form:has-text("Edit:") button:has-text("Save")');
+    await page.click('td button:has-text("Edit")');
+    await page.fill('.modal label:has-text("Rate") input', '17500.50');
+    await page.click('.modal button:has-text("Save")');
     await page.waitForSelector('td:has-text("₹17,500.50")');
-    await page.click('button:has-text("History")');
-    await page.waitForSelector('td:has-text("v2")');
-    await page.waitForSelector('td:has-text("v1")');
+    await page.click('td button:has-text("History")');
+    await page.waitForSelector('.modal td:has-text("v2")');
+    await page.waitForSelector('.modal td:has-text("v1")');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
 
-    // dashboard shows the won deal and stage counts
-    await page.click('a:has-text("Dashboard")');
-    await page.waitForSelector('.stat:has-text("Revenue won this FY (1 deals)")');
-    await page.waitForSelector('.stat:has-text("₹3,50,000.00")');
+    // dashboard shows the won deal
+    await nav('Dashboard');
+    await page.waitForSelector('.kpi:has-text("Revenue won this FY") .value:has-text("₹3,50,000")');
+    await page.waitForSelector('.kpi:has-text("1 deal since 1 April")');
 
     // settings + backup download
-    await page.click('a:has-text("Settings")');
+    await nav('Settings');
     await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
     await page.check('label:has-text("Show GST fields") input');
-    await page.click('form:has-text("Company profile") button:has-text("Save")');
+    await page.click('button:has-text("Save settings")');
     await page.waitForSelector('text=Saved.');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download full backup")')]);
     assert.match(dl.suggestedFilename(), /^niroha-crm-backup-\d{4}-\d{2}-\d{2}\.json$/);
     await page.waitForSelector('text=Backup downloaded');
 
     // quotation: build from customer, GST intra-state, issue (freeze + numbering), summary vs detailed print
-    await page.click('a:has-text("Quotations")');
-    await page.click('text=+ New quotation');
+    await nav('Quotations');
+    await page.click('.page-head a:has-text("New quotation")');
     await page.selectOption('label:has-text("Pick an existing customer") select', { label: 'Ramesh Patil (Patil Industries)' });
     await page.selectOption('select:has(option:has-text("Add component"))', { index: 1 });
     await page.click('button:has-text("Add")');
     await page.fill('tbody tr input >> nth=0', '2');
-    await page.waitForSelector('text=Total payable: ₹39,201.00');
+    await page.waitForSelector('.totals-box .grand:has-text("₹39,201.00")');
     await page.click('button:has-text("Save draft")');
-    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.waitForSelector('h1:has-text("Draft quotation")');
     await page.waitForSelector('.watermark');
     await page.click('button:has-text("Issue quotation")');
-    await page.waitForSelector('h2:has-text("QT/")');
-    assert.match(await page.innerText('h2 >> nth=0'), /QT\/\d{4}-\d{2}\/0001/);
+    await page.waitForSelector('h1:has-text("QT/")');
+    assert.match(await page.innerText('.page-head h1'), /QT\/\d{4}-\d{2}\/0001/);
     await page.waitForSelector('.items td:has-text("₹17,500.50")');       // detailed shows rate
     await page.waitForSelector('.totals td:has-text("CGST")');
     await page.waitForSelector('.words:has-text("Thirty Nine Thousand Two Hundred One")');
@@ -149,14 +165,14 @@ async function seedAdmin() {
     for (const el of await page.locator('.no-print').all()) assert.equal(await el.isVisible(), false, 'controls hidden when printing');
     if (process.env.E2E_PDF_DIR) await page.pdf({ path: `${process.env.E2E_PDF_DIR}/quote-detailed.pdf`, format: 'A4' });
     await page.emulateMedia({ media: 'screen' });
-    await page.click('button:has-text("Summary")');
+    await page.click('.seg button:has-text("Summary")');
     await page.waitForSelector('.summary .big:has-text("₹39,201.00")');
     if (process.env.E2E_PDF_DIR) { await page.emulateMedia({ media: 'print' }); await page.pdf({ path: `${process.env.E2E_PDF_DIR}/quote-summary.pdf`, format: 'A4' }); await page.emulateMedia({ media: 'screen' }); }
     assert.equal(await page.locator('.items').count(), 0, 'summary must not list components/rates');
-    assert.equal(await page.locator('button:has-text("Edit")').count(), 0, 'issued quotation has no Edit');
+    assert.equal(await page.locator('.page a:has-text("Edit"), .page button:has-text("Edit")').count(), 0, 'issued quotation has no Edit');
     // revision = new draft copy
     await page.click('button:has-text("Create revision")');
-    await page.waitForSelector('h2:has-text("Edit draft quotation")');
+    await page.waitForSelector('h1:has-text("Edit draft quotation")');
     // admin override needs a reason
     await page.fill('tbody tr input >> nth=1', '15000');
     await page.waitForSelector('text=Reason for rate override');
@@ -164,41 +180,39 @@ async function seedAdmin() {
     await page.waitForSelector('text=Enter a reason for the rate override.');
     await page.fill('label:has-text("Reason for rate override") input', 'Festival offer');
     await page.click('button:has-text("Save draft")');
-    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.waitForSelector('h1:has-text("Draft quotation")');
     await page.waitForSelector('text=revision 2');
 
-    // user management: add staff, then confirm staff is blocked from the admin screen
-    await page.click('a:has-text("Users")');
-    await page.fill('input[placeholder="Full name"]', 'Sanjay Staff');
-    await page.fill('input[placeholder="Email"]', 'staff@niroha.test');
-    await page.fill('input[placeholder^="Temporary password"]', 'staffpass1');
-    await page.click('button:has-text("Add")');
-    await page.waitForSelector('td:has-text("staff@niroha.test")');
-    await page.click('text=Sign out');
-    await page.waitForSelector('h1:has-text("Niroha Solar CRM")');
-    await page.waitForTimeout(500);
-    await page.fill('input[type=email]', 'staff@niroha.test');
-    await page.fill('input[type=password]', 'staffpass1');
-    await page.click('text=Sign in');
-    await page.waitForSelector('text=Sanjay Staff (staff)');
-    assert.equal(await page.locator('a:has-text("Users")').count(), 0, 'staff must not see Users link');
-    await page.click('a:has-text("Leads")');
-    await page.waitForSelector('text=Ramesh Patil');
-    // staff: can draft+issue a quotation, cannot change a rate, cannot issue an override draft
-    await page.click('a:has-text("Quotations")');
-    await page.click('text=+ New quotation');
+    // user management: add staff, then confirm staff is blocked from the admin screens
+    await nav('Users');
+    await page.fill('label:has-text("Full name") input', 'Sanjay Staff');
+    await page.fill('form[aria-label="Add user"] label:has-text("Email") input', 'staff@niroha.test');
+    await page.fill('label:has-text("Temporary password") input', 'staffpass1');
+    await page.click('form[aria-label="Add user"] button');
+    await page.waitForSelector('text=staff@niroha.test');
+    await page.click('button[aria-label="Sign out"]');
+    await login('staff@niroha.test', 'staffpass1', 'Sanjay Staff');
+    assert.equal(await page.locator('.nav a:has-text("Users")').count(), 0, 'staff must not see Users link');
+    assert.equal(await page.locator('.nav a:has-text("Settings")').count(), 0, 'staff must not see Settings link');
+    await nav('Leads');
+    await page.waitForSelector('.deal:has-text("Ramesh Patil")');
+    // staff: can draft+issue a quotation, cannot change a rate, cannot edit/issue someone else's override draft
+    await nav('Quotations');
+    await page.click('.page-head a:has-text("New quotation")');
     await page.selectOption('label:has-text("Pick an existing customer") select', { index: 1 });
     await page.selectOption('select:has(option:has-text("Add component"))', { index: 1 });
     await page.click('button:has-text("Add")');
     assert.equal(await page.locator('tbody tr input >> nth=1').isDisabled(), true, 'staff cannot edit rates');
     await page.click('button:has-text("Save draft")');
-    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.waitForSelector('h1:has-text("Draft quotation")');
     await page.click('button:has-text("Issue quotation")');
-    await page.waitForSelector('h2:has-text("QT/")');
-    assert.match(await page.innerText('h2 >> nth=0'), /0002/);   // gapless numbering continues
-    await page.click('a:has-text("Quotations")');
-    await page.click('tr:has-text("draft") a');                     // admin's override draft
-    assert.equal(await page.locator('button:has-text("Issue quotation")').isDisabled(), true, 'override draft is admin-only to issue');
+    await page.waitForSelector('h1:has-text("QT/")');
+    assert.match(await page.innerText('.page-head h1'), /0002/);   // gapless numbering continues
+    await nav('Quotations');
+    await page.click('tr:has(.q-draft) a');                           // admin's override draft
+    await page.waitForSelector('text=only an admin can edit or issue it');
+    assert.equal(await page.locator('button:has-text("Issue quotation")').count(), 0, 'override draft is admin-only to issue');
+    assert.equal(await page.locator('.page a:has-text("Edit")').count(), 0, 'staff cannot edit the admin draft');
 
     assert.deepEqual(errors, [], 'no uncaught page errors');
     await browser.close();

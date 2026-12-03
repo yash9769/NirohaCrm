@@ -2,15 +2,16 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useUsers } from '../../firebase/data';
-import { STAGE_LABEL, type Interaction, type InteractionType, type Lead } from '../../domain/types';
+import { formatINR } from '../../domain/money';
+import type { Interaction, InteractionType, Lead, Quotation } from '../../domain/types';
+import { Icon, type IconName } from '../../components/Icon';
+import { Alert, Avatar, Card, Empty, Loading, PageHeader, QuoteBadge, StageBadge } from '../../components/ui';
 import { addInteraction, fetchInteractions } from '../leads/api';
 import { Timeline } from '../leads/Timeline';
 import { fetchQuotationsFor } from '../quotations/api';
-import { formatINR } from '../../domain/money';
-import type { Quotation } from '../../domain/types';
 import { fetchCustomer, fetchLeadsOfCustomer, type CustomerDoc } from './api';
 
-const LOGGABLE: InteractionType[] = ['call', 'whatsapp', 'email', 'meeting', 'note'];
+const LOGGABLE: [InteractionType, string, IconName][] = [['call', 'Call', 'phone'], ['whatsapp', 'WhatsApp', 'chat'], ['email', 'Email', 'mail'], ['meeting', 'Meeting', 'users'], ['note', 'Note', 'note']];
 
 export function CustomerDetail() {
   const { id = '' } = useParams();
@@ -28,7 +29,7 @@ export function CustomerDetail() {
     try {
       const [cu, i, l, qs] = await Promise.all([fetchCustomer(id), fetchInteractions('customerId', id), fetchLeadsOfCustomer(id), fetchQuotationsFor('customerId', id)]);
       setC(cu); setItems(i); setLeads(l); setQuotes(qs);
-    } catch { setErr('Could not load this customer.'); }
+    } catch { setErr('Could not load this customer.'); setC(null); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -37,30 +38,58 @@ export function CustomerDetail() {
     try { await addInteraction({ customerId: id }, type, body, user!.uid); setBody(''); await load(); }
     catch { setErr('Could not save the entry.'); }
   }
-  if (c === undefined) return err ? <p className="error">{err}</p> : <p>Loading…</p>;
-  if (c === null) return <p>Customer not found.</p>;
+  if (c === undefined) return <Loading />;
+  if (c === null) return <><Alert>{err}</Alert><Empty icon="customers" title="Customer not found" /></>;
+  const title = c.companyName ?? c.name;
   return (
-    <section>
-      <div className="row-form" style={{ alignItems: 'center' }}>
-        <h2 style={{ margin: 0, marginRight: 'auto' }}>{c.name}{c.companyName ? ` — ${c.companyName}` : ''} <small>({c.type === 'company' ? 'B2B' : 'B2C'})</small></h2>
-        <Link to={`/customers/${id}/edit`}><button className="secondary">Edit</button></Link>
+    <>
+      <PageHeader back={{ to: '/customers', label: 'Customers' }} title={title}
+        badge={<span className={`badge plain ${c.type === 'company' ? 't-b2b' : 't-b2c'}`}>{c.type === 'company' ? 'B2B' : 'B2C'}</span>}
+        sub={c.companyName ? `Contact: ${c.name}` : c.city}
+        actions={<><Link className="btn" to={`/customers/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
+          <Link className="btn btn-primary" to={`/quotations/new?customerId=${id}`}><Icon name="quote" size={16} />Create quotation</Link></>} />
+      <Alert>{err}</Alert>
+      <div className="cols">
+        <div className="stack">
+          <Card title="Details">
+            <div className="kv">
+              <div><span>Phone</span><b><a href={`tel:${c.phone}`}>{c.phone}</a></b></div>
+              <div><span>Email</span><b>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</b></div>
+              <div className="full"><span>Address</span><b>{[c.address, c.city, c.pincode].filter(Boolean).join(', ') || '—'}</b></div>
+              <div><span>GSTIN</span><b className="num">{c.gstin ?? '—'}</b></div>
+              <div><span>PAN</span><b className="num">{c.pan ?? '—'}</b></div>
+              {c.notes && <div className="full"><span>Notes</span><div className="note">{c.notes}</div></div>}
+            </div>
+          </Card>
+          {c.contacts && c.contacts.length > 0 && <Card title="Contact persons">
+            <ul className="list">{c.contacts.map((p, i) => (
+              <li key={i}><div className="person"><Avatar name={p.name} /><div><b>{p.name}</b><div className="subtle">{p.designation}</div></div></div>
+                <div className="r muted">{p.phone && <div>{p.phone}</div>}{p.email && <div>{p.email}</div>}</div></li>))}</ul>
+          </Card>}
+          <Card title="Communication history" sub="Calls, messages and documents with this customer">
+            <form className="composer" onSubmit={log} aria-label="Log communication">
+              <div className="types" role="group">{LOGGABLE.map(([t, label, icon]) => (
+                <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}</div>
+              <textarea rows={2} placeholder="What was discussed?" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
+              <div className="row"><button className="btn btn-primary btn-sm">Log communication</button></div>
+            </form>
+            <Timeline items={items} users={users} />
+          </Card>
+        </div>
+        <div className="stack sticky">
+          <Card title="Quotations" actions={<Link className="btn btn-sm" to={`/quotations/new?customerId=${id}`}><Icon name="plus" size={14} />New</Link>}>
+            {quotes.length ? <ul className="list">{quotes.map((x) => (
+              <li key={x.id}><Link to={`/quotations/${x.id}`}><b>{x.number ?? 'Draft'}</b></Link><span className="num">{formatINR(x.totals.grandTotal)}</span><QuoteBadge status={x.status} /></li>))}</ul>
+              : <p className="muted">No quotations yet.</p>}
+          </Card>
+          <Card title="Leads">
+            {leads.length ? <ul className="list">{leads.map((l) => (
+              <li key={l.id}><Link to={`/leads/${l.id}`}>{l.name}{l.systemSizeKw ? ` · ${l.systemSizeKw} kW` : ''}</Link><StageBadge stage={l.stage} /></li>))}</ul>
+              : <p className="muted">No linked leads.</p>}
+          </Card>
+          <Card title="Bills"><p className="muted">Bills will appear here once billing is set up.</p></Card>
+        </div>
       </div>
-      <p>{c.phone}{c.email ? ` · ${c.email}` : ''}<br />{c.address} {c.city} {c.pincode}
-        {c.gstin && <><br />GSTIN: {c.gstin}</>}{c.pan && <> · PAN: {c.pan}</>}</p>
-      {c.contacts && c.contacts.length > 0 && <><h3>Contact persons</h3>
-        <ul>{c.contacts.map((p, i) => <li key={i}>{p.name}{p.designation ? `, ${p.designation}` : ''} {p.phone} {p.email}</li>)}</ul></>}
-      {err && <p className="error">{err}</p>}
-      <h3>Leads</h3>
-      {leads.length ? <ul>{leads.map((l) => <li key={l.id}><Link to={`/leads/${l.id}`}>{l.name}</Link> — {STAGE_LABEL[l.stage]}</li>)}</ul> : <p className="hint">No linked leads.</p>}
-      <h3>Quotations</h3>
-      {quotes.length ? <ul>{quotes.map((x) => <li key={x.id}><Link to={`/quotations/${x.id}`}>{x.number ?? 'Draft'}</Link> — {formatINR(x.totals.grandTotal)} ({x.status})</li>)}</ul> : <p className="hint">No quotations yet.</p>}
-      <Link to={`/quotations/new?customerId=${id}`}><button className="secondary">Create quotation</button></Link>
-      <h3>Bills</h3><p className="hint">Bills will appear here once the billing module is built.</p>
-      <form onSubmit={log} className="card" style={{ width: 'min(520px,100%)' }}><h3>Log communication</h3>
-        <select value={type} onChange={(e) => setType(e.target.value as InteractionType)}>{LOGGABLE.map((t) => <option key={t}>{t}</option>)}</select>
-        <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} /><button>Save</button></form>
-      <h3>Communication history</h3>
-      <Timeline items={items} users={users} />
-    </section>
+    </>
   );
 }

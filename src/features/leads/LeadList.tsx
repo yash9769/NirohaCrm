@@ -2,59 +2,84 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtDate } from '../../firebase/data';
 import { STAGES, STAGE_LABEL, type Lead, type Stage } from '../../domain/types';
+import { Icon } from '../../components/Icon';
+import { Alert, DueChip, Empty, Loading, PageHeader, StageBadge } from '../../components/ui';
 import { fetchLeads, LEAD_LIMIT } from './api';
+
+const LANE_COLOR: Record<Stage, string> = {
+  new_lead: '#5b6b85', contacted: '#1f6fd1', site_visit: '#6a4ce2', quotation_sent: '#d99000', negotiation: '#e0661f', won: '#0e7a55', lost: '#a05a5a',
+};
 
 export function LeadList() {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
-  const [view, setView] = useState<'board' | 'list'>('board');
+  const [view, setView] = useState<'board' | 'list'>(() => (localStorage.getItem('leadView') as 'board' | 'list') || 'board');
   const [stage, setStage] = useState<Stage | ''>('');
   const [q, setQ] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
 
-  const load = () => { setLeads(null); fetchLeads().then(setLeads).catch(() => setErr('Could not load leads.')); };
+  const load = () => { setLeads(null); setErr(''); fetchLeads().then(setLeads).catch(() => setErr('Could not load leads.')); };
   useEffect(load, []);
+  useEffect(() => { localStorage.setItem('leadView', view); }, [view]);
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const now = Date.now();
+    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
     return (leads ?? []).filter((l) =>
       (!stage || l.stage === stage)
       && (!t || l.nameLower.includes(t) || l.phone.includes(t) || (l.companyName ?? '').toLowerCase().includes(t))
-      && (!dueOnly || (l.nextFollowUpAt && l.nextFollowUpAt.toMillis() <= now && l.stage !== 'won' && l.stage !== 'lost')));
+      && (!dueOnly || (l.nextFollowUpAt && l.nextFollowUpAt.toMillis() <= endOfToday.getTime() && l.stage !== 'won' && l.stage !== 'lost')));
   }, [leads, stage, q, dueOnly]);
 
   return (
-    <section>
-      <div className="row-form" style={{ alignItems: 'center', marginBottom: '.8rem' }}>
-        <h2 style={{ margin: 0, marginRight: 'auto' }}>Leads</h2>
-        <input placeholder="Search name / phone / company" value={q} onChange={(e) => setQ(e.target.value)} />
-        {view === 'list' && <select value={stage} onChange={(e) => setStage(e.target.value as Stage | '')}>
+    <>
+      <PageHeader title="Leads" sub={leads ? `${leads.length} lead${leads.length === 1 ? '' : 's'}${leads.length >= LEAD_LIMIT ? ` (most recent ${LEAD_LIMIT})` : ''}` : undefined}
+        actions={<Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link>} />
+      <div className="toolbar">
+        <div className="search"><Icon name="search" size={16} /><input placeholder="Search name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        {view === 'list' && <select style={{ width: 180 }} value={stage} onChange={(e) => setStage(e.target.value as Stage | '')} aria-label="Stage">
           <option value="">All stages</option>{STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>}
-        <label style={{ display: 'flex', gap: '.3rem', alignItems: 'center' }}><input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />Follow-up due</label>
-        <button className="secondary" onClick={() => setView(view === 'board' ? 'list' : 'board')}>{view === 'board' ? 'List view' : 'Board view'}</button>
-        <button className="secondary" onClick={load}>Refresh</button>
-        <Link to="/leads/new"><button>+ New lead</button></Link>
+        <button className={`chip-toggle${dueOnly ? ' on' : ''}`} onClick={() => setDueOnly(!dueOnly)} aria-pressed={dueOnly}><Icon name="clock" size={15} />Follow-up due</button>
+        <span className="grow" />
+        <div className="seg" role="group" aria-label="View">
+          <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}><Icon name="board" size={15} />Board</button>
+          <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><Icon name="list" size={15} />List</button>
+        </div>
+        <button className="btn btn-ghost" onClick={load} title="Reload from the database"><Icon name="refresh" size={15} />Refresh</button>
       </div>
-      {err && <p className="error">{err}</p>}
-      {!leads && !err && <p>Loading…</p>}
-      {leads && leads.length >= LEAD_LIMIT && <p className="hint">Showing the {LEAD_LIMIT} most recently updated leads.</p>}
-      {leads && view === 'board' && (
+      <Alert>{err}</Alert>
+      {!leads && !err && <Loading />}
+      {leads && leads.length === 0 && <div className="card"><Empty icon="leads" title="No leads yet" text="Add your first enquiry to start the pipeline."
+        action={<Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link>} /></div>}
+      {leads && leads.length > 0 && view === 'board' && (
         <div className="board">{STAGES.map((s) => {
           const col = shown.filter((l) => l.stage === s);
-          return (<div className="col" key={s}><h4>{STAGE_LABEL[s]} ({col.length})</h4>
-            {col.map((l) => (<div className="lead-card" key={l.id}>
-              <Link to={`/leads/${l.id}`}>{l.name}</Link>
-              <div>{l.companyName ?? ''}</div><div>{l.phone}{l.systemSizeKw ? ` · ${l.systemSizeKw} kW` : ''}</div>
-              {l.nextFollowUpAt && <div className="hint">Follow-up: {fmtDate(l.nextFollowUpAt)}</div>}
-            </div>))}</div>);
+          return (
+            <div className="lane" key={s}>
+              <div className="lane-head"><span className="title" style={{ color: LANE_COLOR[s] }}><span className="dot" /><span style={{ color: 'var(--text)' }}>{STAGE_LABEL[s]}</span></span><span className="count">{col.length}</span></div>
+              {col.map((l) => (
+                <Link className="deal" key={l.id} to={`/leads/${l.id}`}>
+                  <div className="name">{l.name}</div>
+                  {l.companyName && <div className="co">{l.companyName}</div>}
+                  <div className="meta">
+                    {l.systemSizeKw ? <span className="kw">{l.systemSizeKw} kW</span> : null}
+                    {l.city && <span>{l.city}</span>}
+                    {s !== 'won' && s !== 'lost' && <DueChip at={l.nextFollowUpAt} />}
+                  </div>
+                </Link>))}
+              {!col.length && <div className="lane-empty">No leads</div>}
+            </div>);
         })}</div>)}
-      {leads && view === 'list' && (
-        <table><thead><tr><th>Name</th><th>Phone</th><th>Stage</th><th>Size</th><th>Next follow-up</th><th>Updated</th></tr></thead>
+      {leads && leads.length > 0 && view === 'list' && (
+        <div className="card"><div className="table-wrap"><table className="table">
+          <thead><tr><th>Lead</th><th>Phone</th><th>Stage</th><th className="r">Size</th><th>Next follow-up</th><th>Updated</th></tr></thead>
           <tbody>{shown.map((l) => (<tr key={l.id}>
-            <td><Link to={`/leads/${l.id}`}>{l.name}</Link>{l.companyName ? ` (${l.companyName})` : ''}</td>
-            <td>{l.phone}</td><td>{STAGE_LABEL[l.stage]}</td><td>{l.systemSizeKw ? `${l.systemSizeKw} kW` : ''}</td>
-            <td>{fmtDate(l.nextFollowUpAt)}</td><td>{fmtDate(l.updatedAt, false)}</td></tr>))}</tbody></table>)}
-    </section>
+            <td><Link className="primary" to={`/leads/${l.id}`}>{l.name}</Link><div className="secondary">{l.companyName ?? l.city ?? ''}</div></td>
+            <td className="num">{l.phone}</td><td><StageBadge stage={l.stage} /></td>
+            <td className="r">{l.systemSizeKw ? `${l.systemSizeKw} kW` : '—'}</td>
+            <td>{l.nextFollowUpAt ? <DueChip at={l.nextFollowUpAt} /> : <span className="subtle">—</span>}</td>
+            <td className="muted">{fmtDate(l.updatedAt, false)}</td></tr>))}</tbody></table></div>
+          {!shown.length && <Empty icon="search" title="No matches" text="Try a different search or filter." />}</div>)}
+    </>
   );
 }

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, getCountFromServer, getDocs, limit, orderBy, query, Timestamp, where } from 'firebase/firestore';
 import { db } from '../../firebase/init';
-import { formatINR } from '../../domain/money';
-import { fmtDate } from '../../firebase/data';
+import { useAuth } from '../auth/AuthContext';
+import { Icon } from '../../components/Icon';
+import { Alert, Card, DueChip, Empty, Loading, PageHeader, StageBadge } from '../../components/ui';
+import { formatINR0 } from '../../domain/money';
 import { STAGES, STAGE_LABEL, type Lead, type Stage } from '../../domain/types';
 
 /** Indian financial year start (1 April) for a date. */
@@ -25,6 +27,7 @@ async function monthCounts(col: string, field: string, months: Date[]): Promise<
 }
 
 export function Dashboard() {
+  const { profile } = useAuth();
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -38,7 +41,7 @@ export function Dashboard() {
         monthCounts('bills', 'createdAt', months),
         // single-field range => no composite index needed; stage re-checked client-side
         getDocs(query(collection(db, 'leads'), where('wonAt', '>=', Timestamp.fromDate(fy)), limit(2000))),
-        getDocs(query(collection(db, 'leads'), where('nextFollowUpAt', '<=', Timestamp.now()), orderBy('nextFollowUpAt'), limit(40))),
+        getDocs(query(collection(db, 'leads'), where('nextFollowUpAt', '<=', Timestamp.fromDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))), orderBy('nextFollowUpAt'), limit(40))),
       ]);
       const byStage = Object.fromEntries(STAGES.map((s, i) => [s, counts[i].data().count])) as Record<Stage, number>;
       const won = wonSnap.docs.map((x) => x.data() as Lead).filter((l) => l.stage === 'won' && l.wonValue != null);
@@ -51,29 +54,73 @@ export function Dashboard() {
       });
     })().catch(() => setErr('Could not load the dashboard.'));
   }, []);
-  if (err) return <p className="error">{err}</p>;
-  if (!d) return <p>Loading…</p>;
-  const max = Math.max(1, ...d.quotes.map(([, n]) => n), ...d.bills.map(([, n]) => n));
+
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const header = (
+    <PageHeader title="Dashboard"
+      sub={`${greet}, ${profile?.displayName?.split(' ')[0] ?? ''} · ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`}
+      actions={<><Link className="btn" to="/quotations/new"><Icon name="quote" size={16} />New quotation</Link>
+        <Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link></>} />
+  );
+  if (err) return <>{header}<Alert>{err}</Alert></>;
+  if (!d) return <>{header}<Loading /></>;
+
+  const open = STAGES.filter((s) => s !== 'won' && s !== 'lost').reduce((a, s) => a + d.byStage[s], 0);
+  const stageMax = Math.max(1, ...STAGES.map((s) => d.byStage[s]));
+  const qMax = Math.max(1, ...d.quotes.map(([, n]) => n));
+  const qTotal = d.quotes.reduce((a, [, n]) => a + n, 0);
+  const billsTotal = d.bills.reduce((a, [, n]) => a + n, 0);
+  const overdue = d.due.filter((l) => l.nextFollowUpAt && l.nextFollowUpAt.toDate().toDateString() !== new Date().toDateString()).length;
+  const monthName = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short' });
+
   return (
-    <section>
-      <h2>Dashboard</h2>
-      <div className="stats">
-        <div className="stat"><b>{formatINR(d.revenueFY)}</b>Revenue won this FY ({d.wonCountFY} deals)</div>
-        <div className="stat"><b>{formatINR(d.revenueMonth)}</b>Revenue won this month</div>
-        <div className="stat"><b>{d.due.length}</b>Follow-ups due</div>
+    <>
+      {header}
+      <div className="kpis">
+        <div className="card kpi"><div className="label"><span className="ico"><Icon name="rupee" size={16} /></span>Revenue won this FY</div>
+          <div className="value">{formatINR0(d.revenueFY)}</div><div className="foot">{d.wonCountFY} deal{d.wonCountFY === 1 ? '' : 's'} since 1 April</div></div>
+        <div className="card kpi"><div className="label"><span className="ico sun"><Icon name="trend" size={16} /></span>Won this month</div>
+          <div className="value">{formatINR0(d.revenueMonth)}</div><div className="foot">{new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div></div>
+        <div className="card kpi"><div className="label"><span className="ico"><Icon name="leads" size={16} /></span>Open pipeline</div>
+          <div className="value">{open}</div><div className="foot">leads not yet won or lost</div></div>
+        <div className="card kpi"><div className="label"><span className={`ico ${d.due.length ? 'warn' : ''}`}><Icon name={d.due.length ? 'alert' : 'check'} size={16} /></span>Follow-ups due</div>
+          <div className="value">{d.due.length}</div><div className="foot">{d.due.length ? `${overdue} overdue · ${d.due.length - overdue} today` : 'All caught up'}</div></div>
       </div>
-      <h3>Leads by stage</h3>
-      <div className="stats">{STAGES.map((s) => <div className="stat" key={s}><b>{d.byStage[s]}</b>{STAGE_LABEL[s]}</div>)}</div>
-      <h3>Quotations issued and bills generated (last 6 months)</h3>
-      <table><thead><tr><th>Month</th><th>Quotations</th><th>Bills</th></tr></thead><tbody>
-        {d.quotes.map(([m, n], i) => (<tr key={m}><td>{m}</td>
-          <td><span style={{ display: 'inline-block', height: 10, width: `${(n / max) * 160}px`, background: '#0b6e4f', marginRight: 6 }} />{n}</td>
-          <td><span style={{ display: 'inline-block', height: 10, width: `${(d.bills[i][1] / max) * 160}px`, background: '#c58b00', marginRight: 6 }} />{d.bills[i][1]}</td></tr>))}
-      </tbody></table>
-      <h3>Follow-ups due</h3>
-      {d.due.length ? <table><thead><tr><th>Lead</th><th>Due</th><th>Note</th></tr></thead><tbody>
-        {d.due.map((l) => <tr key={l.id}><td><Link to={`/leads/${l.id}`}>{l.name}</Link></td><td>{fmtDate(l.nextFollowUpAt)}</td><td>{l.nextFollowUpNote}</td></tr>)}</tbody></table>
-        : <p className="hint">Nothing due. </p>}
-    </section>
+
+      <div className="cols-2" style={{ marginBottom: 18 }}>
+        <Card title="Pipeline by stage" sub="Number of leads in each stage">
+          <div className="hbars" role="table" aria-label="Leads by stage">
+            {STAGES.map((s) => (
+              <Link to="/leads" className="hbar" key={s} role="row" title={`${STAGE_LABEL[s]}: ${d.byStage[s]} lead${d.byStage[s] === 1 ? '' : 's'}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                <span className="name" role="cell">{STAGE_LABEL[s]}</span>
+                <span className="track"><span className="fill" style={{ width: `${(d.byStage[s] / stageMax) * 100}%`, display: d.byStage[s] ? 'block' : 'none' }} /></span>
+                <span className="val" role="cell">{d.byStage[s]}</span>
+              </Link>))}
+          </div>
+        </Card>
+        <Card title="Quotations issued" sub={`${qTotal} in the last 6 months · bills generated: ${billsTotal}${billsTotal ? '' : ' (billing not set up yet)'}`}>
+          <div className="cols-chart" role="table" aria-label="Quotations issued per month">
+            {d.quotes.map(([m, n]) => (
+              <div className="col-b" key={m} role="row" title={`${monthName(m)} ${m.slice(0, 4)}: ${n} quotation${n === 1 ? '' : 's'} issued`}>
+                <span className="cap" role="cell">{n}</span>
+                <span className="bar" style={{ height: n ? `${(n / qMax) * 150}px` : '0px' }} />
+              </div>))}
+          </div>
+          <div className="cols-x">{d.quotes.map(([m]) => <span key={m}>{monthName(m)}</span>)}</div>
+        </Card>
+      </div>
+
+      <Card title="Follow-ups due" sub="Overdue and today, open leads only" bodyClass="flush">
+        {d.due.length ? (
+          <div className="table-wrap"><table className="table"><thead><tr><th>Lead</th><th>Stage</th><th>Due</th><th>What to do</th><th /></tr></thead>
+            <tbody>{d.due.map((l) => (<tr key={l.id}>
+              <td><div className="primary">{l.name}</div><div className="secondary">{l.companyName ?? l.phone}</div></td>
+              <td><StageBadge stage={l.stage} /></td><td><DueChip at={l.nextFollowUpAt} /></td>
+              <td className="muted">{l.nextFollowUpNote}</td>
+              <td className="r"><Link className="btn btn-sm" to={`/leads/${l.id}`}>Open<Icon name="arrow" size={14} /></Link></td></tr>))}</tbody></table></div>
+        ) : <Empty icon="check" title="Nothing due" text="No follow-ups are overdue or due today." />}
+      </Card>
+    </>
   );
 }

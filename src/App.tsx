@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './features/auth/AuthContext';
 import { Login } from './features/auth/Login';
 import { Layout } from './components/Layout';
+import { Empty, Loading } from './components/ui';
 import { Users } from './features/users/Users';
 import { Leads } from './features/leads/Leads';
 import { Customers } from './features/customers/Customers';
@@ -12,14 +13,13 @@ import { Settings } from './features/settings/Settings';
 
 export function App() {
   const { loading, user, profile, logout } = useAuth();
-  if (loading) return <p className="center">Loading…</p>;
+  if (loading) return <Loading />;
   if (!user) return <Login />;
   if (!profile) {
     return (
-      <main className="login"><div className="card">
-        <h1>No access</h1>
-        <p>This account is not active in the Niroha CRM. Ask an administrator to enable it.</p>
-        <button onClick={logout}>Sign out</button>
+      <main className="login-form" style={{ minHeight: '100vh' }}><div className="card" style={{ width: 'min(420px,92vw)' }}>
+        <Empty icon="shield" title="No access" text="This account is not active in Niroha CRM. Ask an administrator to enable it."
+          action={<button className="btn" onClick={logout}>Sign out</button>} />
       </div></main>
     );
   }

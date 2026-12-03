@@ -5,6 +5,8 @@ import { createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth'
 import { db, firebaseConfig, pointAuthAtEmulator } from '../../firebase/init';
 import { useAuth } from '../auth/AuthContext';
 import type { Role, UserProfile } from '../../domain/types';
+import { Icon } from '../../components/Icon';
+import { Alert, Avatar, Card, PageHeader } from '../../components/ui';
 
 type Row = UserProfile & { id: string };
 
@@ -36,7 +38,12 @@ export function Users() {
       });
       setF({ email: '', displayName: '', password: '', role: 'staff' });
       await load();
-    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Could not create user'); }
+    } catch (ex) {
+      const code = (ex as { code?: string }).code ?? '';
+      setErr(code.includes('email-already-in-use') ? 'That email already has a login. Use a different email, or reactivate the existing user.'
+        : code.includes('weak-password') ? 'Password must be at least 6 characters.'
+        : code.includes('invalid-email') ? 'That email address is not valid.' : 'Could not create the user. Please try again.');
+    }
     finally { await deleteApp(second); }
   }
   async function patch(id: string, p: Partial<UserProfile>) {
@@ -46,33 +53,34 @@ export function Users() {
   }
 
   return (
-    <section>
-      <h2>Users</h2>
-      {err && <p className="error">{err}</p>}
-      <table>
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th /></tr></thead>
-        <tbody>{rows.map((r) => (
-          <tr key={r.id}>
-            <td>{r.displayName}</td><td>{r.email}</td>
-            <td>
-              <select value={r.role} disabled={r.id === user?.uid} onChange={(e) => patch(r.id, { role: e.target.value as Role })}>
-                <option value="staff">Staff</option><option value="admin">Admin</option>
-              </select>
-            </td>
-            <td>{r.active ? 'Active' : 'Deactivated'}</td>
-            <td>{r.id !== user?.uid && <button onClick={() => patch(r.id, { active: !r.active })}>{r.active ? 'Deactivate' : 'Activate'}</button>}</td>
-          </tr>))}
-        </tbody>
-      </table>
-      <h3>Add user</h3>
-      <form onSubmit={add} className="row-form">
-        <input placeholder="Full name" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required />
-        <input type="email" placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
-        <input type="password" placeholder="Temporary password (min 6)" minLength={6} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
-        <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}><option value="staff">Staff</option><option value="admin">Admin</option></select>
-        <button>Add</button>
-      </form>
-      <p className="hint">Tell the person to use "Forgot password" on the login page to set their own password.</p>
-    </section>
+    <>
+      <PageHeader title="Users" sub="People who can sign in to the CRM. Deactivating someone blocks access immediately." />
+      <Alert>{err}</Alert>
+      <div className="cols">
+        <div className="card"><div className="table-wrap"><table className="table">
+          <thead><tr><th>Name</th><th>Role</th><th>Status</th><th className="r" /></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.id}>
+              <td><div className="person"><Avatar name={r.displayName} /><div><div className="primary">{r.displayName}{r.id === user?.uid && <span className="subtle"> (you)</span>}</div><div className="secondary">{r.email}</div></div></div></td>
+              <td>{r.id === user?.uid ? <span className={`badge plain t-${r.role}`}>{r.role === 'admin' ? 'Admin' : 'Staff'}</span>
+                : <select style={{ width: 110, height: 32 }} value={r.role} onChange={(e) => patch(r.id, { role: e.target.value as Role })} aria-label={`Role for ${r.displayName}`}>
+                  <option value="staff">Staff</option><option value="admin">Admin</option></select>}</td>
+              <td><span className={`badge ${r.active ? 't-active' : 't-inactive'}`}>{r.active ? 'Active' : 'Deactivated'}</span></td>
+              <td className="r">{r.id !== user?.uid && <button className={`btn btn-sm${r.active ? ' btn-danger' : ''}`} onClick={() => patch(r.id, { active: !r.active })}>{r.active ? 'Deactivate' : 'Activate'}</button>}</td>
+            </tr>))}
+          </tbody>
+        </table></div></div>
+        <Card title="Add user" sub="Creates a login for a new team member">
+          <form onSubmit={add} style={{ display: 'grid', gap: 12 }} aria-label="Add user">
+            <label className="field">Full name<input value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required /></label>
+            <label className="field">Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
+            <label className="field">Temporary password<input type="password" minLength={6} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required placeholder="At least 6 characters" /></label>
+            <label className="field">Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}><option value="staff">Staff</option><option value="admin">Admin</option></select></label>
+            <button className="btn btn-primary"><Icon name="plus" size={16} />Add user</button>
+            <p className="subtle" style={{ fontSize: 12.5 }}>Ask them to use "Forgot password?" on the sign-in page to set their own password.</p>
+          </form>
+        </Card>
+      </div>
+    </>
   );
 }

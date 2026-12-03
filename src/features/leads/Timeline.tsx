@@ -1,25 +1,35 @@
 import { fmtDate, type UserMap } from '../../firebase/data';
 import { STAGE_LABEL, type Interaction } from '../../domain/types';
+import { Icon, type IconName } from '../../components/Icon';
+import { Empty } from '../../components/ui';
 
-const LABEL: Record<string, string> = {
-  call: 'Call', whatsapp: 'WhatsApp', email: 'Email', meeting: 'Meeting', site_visit: 'Site visit',
-  note: 'Note', stage_change: 'Stage change', document: 'Document',
+const META: Record<string, [string, IconName]> = {
+  call: ['Call', 'phone'], whatsapp: ['WhatsApp', 'chat'], email: ['Email', 'mail'], meeting: ['Meeting', 'users'],
+  site_visit: ['Site visit', 'pin'], note: ['Note', 'note'], stage_change: ['Stage changed', 'stage'], document: ['Document', 'doc'],
 };
 
 export function Timeline({ items, users }: { items: Interaction[]; users: UserMap }) {
-  if (!items.length) return <p className="hint">No history yet.</p>;
+  if (!items.length) return <Empty icon="history" title="No history yet" text="Calls, visits and stage changes will appear here." />;
   return (
-    <ul className="tl">
-      {items.map((i) => (
-        <li key={i.id}>
-          <b>{LABEL[i.type] ?? i.type}</b>
-          {i.type === 'stage_change' && i.fromStage && i.toStage && <> — {STAGE_LABEL[i.fromStage]} → {STAGE_LABEL[i.toStage]}</>}
-          {i.type === 'site_visit' && i.visitAt && <> — visited {fmtDate(i.visitAt)}</>}
-          {i.outcome && <> — outcome: {i.outcome}</>}
-          {i.body && <div>{i.body}</div>}
-          <small>{users[i.createdBy]?.displayName ?? 'Unknown'} · {fmtDate(i.createdAt)}</small>
-        </li>
-      ))}
+    <ul className="timeline">
+      {items.map((i) => {
+        const [label, icon] = META[i.type] ?? [i.type, 'note'];
+        return (
+          <li key={i.id}>
+            <span className={`tl-icon ${i.type}`}><Icon name={icon} size={16} /></span>
+            <div className="tl-main">
+              <div className="tl-title">
+                {label}
+                {i.type === 'stage_change' && i.fromStage && i.toStage && <span className="muted" style={{ fontWeight: 500 }}>{STAGE_LABEL[i.fromStage]} → {STAGE_LABEL[i.toStage]}</span>}
+                {i.type === 'site_visit' && i.visitAt && <span className="muted" style={{ fontWeight: 500 }}>visited {fmtDate(i.visitAt)}</span>}
+              </div>
+              {i.outcome && <div className="tl-body"><b>Outcome:</b> {i.outcome}</div>}
+              {i.body && <div className="tl-body">{i.body}</div>}
+              <span className="tl-meta">{users[i.createdBy]?.displayName ?? 'Unknown'} · {fmtDate(i.createdAt)}</span>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

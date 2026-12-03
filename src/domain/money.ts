@@ -7,6 +7,9 @@ export function rupeesToPaise(input: string | number): number {
 export function paiseToRupees(p: number): number { return p / 100; }
 const fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
 export function formatINR(paise: number): string { return fmt.format(paise / 100); }
+const fmt0 = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+/** Whole rupees, for headline figures. */
+export function formatINR0(paise: number): string { return fmt0.format(Math.round(paise / 100)); }
 
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
   'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];

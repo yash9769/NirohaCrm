@@ -8,6 +8,8 @@ import { fetchComponents } from '../catalog/api';
 import { fetchCustomer, fetchCustomers, type CustomerDoc } from '../customers/api';
 import { fetchLead } from '../leads/api';
 import { useCompany } from '../settings/useCompany';
+import { Icon } from '../../components/Icon';
+import { Alert, Card, Empty, Loading, PageHeader } from '../../components/ui';
 import { createDraft, fetchQuotation, updateDraft, type DraftPayload } from './api';
 
 interface Row extends LineInput { qtyStr: string; rateStr: string }
@@ -113,59 +115,85 @@ export function QuotationBuilder() {
     } catch { setErr(admin ? 'Could not save. Check the quotation and try again.' : 'Could not save. Staff can only edit their own drafts and cannot change rates; ask an admin.'); }
   }
 
-  if (!ready) return err ? <p className="error">{err}</p> : <p>Loading…</p>;
+  if (!ready) return err ? <Alert>{err}</Alert> : <Loading />;
   return (
-    <form onSubmit={save}>
-      <h2>{id ? 'Edit draft quotation' : 'New quotation'}</h2>
-      {err && <p className="error">{err}</p>}
-      <div className="card" style={{ width: 'min(760px,100%)' }}>
-        <h3>Customer</h3>
-        {!id && !links.leadId && <label>Pick an existing customer
-          <select value={links.customerId ?? ''} onChange={(e) => {
-            const c = customers.find((x) => x.id === e.target.value);
-            if (c) { setSnap({ name: c.name, companyName: c.companyName, phone: c.phone, email: c.email, address: addrOf(c), gstin: c.gstin }); setLinks({ customerId: c.id }); }
-          }}><option value="">— or type details below —</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.companyName ? ` (${c.companyName})` : ''}</option>)}</select></label>}
-        <div className="grid2">
-          <label>Name<input value={snap.name} onChange={(e) => setSnap({ ...snap, name: e.target.value })} required /></label>
-          <label>Company<input value={snap.companyName ?? ''} onChange={(e) => setSnap({ ...snap, companyName: e.target.value })} /></label>
-          <label>Phone<input value={snap.phone ?? ''} onChange={(e) => setSnap({ ...snap, phone: e.target.value })} /></label>
-          <label>GSTIN<input value={snap.gstin ?? ''} onChange={(e) => setSnap({ ...snap, gstin: e.target.value.toUpperCase() })} /></label>
+    <form onSubmit={save} aria-label="Quotation builder">
+      <PageHeader title={id ? 'Edit draft quotation' : 'New quotation'}
+        back={id ? { to: `/quotations/${id}`, label: 'Back to quotation' } : { to: '/quotations', label: 'Quotations' }}
+        sub="Rates are copied from the catalog when added. Later catalog changes don't affect this quotation." />
+      <Alert>{err}</Alert>
+      <div className="cols">
+        <div className="stack">
+          <Card title="Customer" sub={links.leadId ? 'From lead' : links.customerId ? 'From customer record' : 'Pick a customer or type details'}>
+            {!id && !links.leadId && <label className="field" style={{ marginBottom: 14 }}>Pick an existing customer
+              <select value={links.customerId ?? ''} onChange={(e) => {
+                const c = customers.find((x) => x.id === e.target.value);
+                if (c) { setSnap({ name: c.name, companyName: c.companyName, phone: c.phone, email: c.email, address: addrOf(c), gstin: c.gstin }); setLinks({ customerId: c.id }); }
+              }}><option value="">— or type details below —</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.companyName ? ` (${c.companyName})` : ''}</option>)}</select></label>}
+            <div className="form-grid">
+              <label className="field">Name<input value={snap.name} onChange={(e) => setSnap({ ...snap, name: e.target.value })} required /></label>
+              <label className="field">Company<input value={snap.companyName ?? ''} onChange={(e) => setSnap({ ...snap, companyName: e.target.value })} /></label>
+              <label className="field">Phone<input value={snap.phone ?? ''} onChange={(e) => setSnap({ ...snap, phone: e.target.value })} /></label>
+              <label className="field">GSTIN<input value={snap.gstin ?? ''} onChange={(e) => setSnap({ ...snap, gstin: e.target.value.toUpperCase() })} /></label>
+              <label className="field full">Address<input value={snap.address ?? ''} onChange={(e) => setSnap({ ...snap, address: e.target.value })} /></label>
+            </div>
+          </Card>
+          <section className="card">
+            <div className="card-head"><div><h2>Items</h2><div className="sub">{admin ? 'You can change a rate for this quotation only; a reason is required.' : 'Rates come from the catalog. Ask an admin to change a rate.'}</div></div>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={refreshRates} disabled={!rows.length}><Icon name="refresh" size={14} />Refresh catalog rates</button></div>
+            <div className="card-body">
+              <div className="toolbar" style={{ marginBottom: 12 }}>
+                <select style={{ flex: 1, minWidth: 220 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Component"><option value="">Add component…</option>
+                  {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {formatINR(c.rate)}/{c.unit}</option>)}</select>
+                <button type="button" className="btn" onClick={addComponent} disabled={!pick}><Icon name="plus" size={16} />Add</button>
+              </div>
+              {rows.length > 0 && result ? <div className="table-wrap" style={{ margin: '0 -20px' }}><table className="table">
+                <thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th className="r">Amount</th><th /></tr></thead>
+                <tbody>{rows.map((r, i) => (<tr key={i}>
+                  <td><div className="primary">{r.name}</div><div className="secondary">{r.unit}{gstEnabled && r.hsn ? ` · HSN ${r.hsn}` : ''}{gstEnabled ? ` · GST ${r.gstRate}%` : ''}</div>
+                    {result.lines[i].rateSource === 'override' && <span className="override">Rate changed · catalog {formatINR(r.catalogRate)}</span>}</td>
+                  <td><input className="qty-input" inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} aria-label={`Quantity of ${r.name}`} /></td>
+                  <td><input className="rate-input" inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}
+                    onChange={(e) => setRow(i, { rateStr: e.target.value })} aria-label={`Rate of ${r.name}`} /></td>
+                  <td className="r"><b>{formatINR(result.lines[i].amount)}</b></td>
+                  <td className="r"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${r.name}`} title="Remove"><Icon name="trash" size={15} /></button></td></tr>))}</tbody></table></div>
+                : <Empty icon="box" title="No items yet" text="Add panels, inverter, structure, cabling and labour from the catalog." />}
+              {hasOverride && <label className="field" style={{ marginTop: 14 }}>Reason for rate override (required)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+            </div>
+          </section>
+          <Card title="Notes and terms">
+            <div style={{ display: 'grid', gap: 14 }}>
+              <label className="field">Notes (printed)<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+              <label className="field">Terms and conditions<textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} /></label>
+            </div>
+          </Card>
         </div>
-        <label>Address<input value={snap.address ?? ''} onChange={(e) => setSnap({ ...snap, address: e.target.value })} /></label>
-      </div>
-      <h3>Components</h3>
-      <div className="row-form" style={{ marginBottom: '.5rem' }}>
-        <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Add component…</option>
-          {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {formatINR(c.rate)}/{c.unit}</option>)}</select>
-        <button type="button" onClick={addComponent} disabled={!pick}>Add</button>
-        <button type="button" className="secondary" onClick={refreshRates} disabled={!rows.length}>Refresh catalog rates</button>
-      </div>
-      {rows.length > 0 && result && <table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount</th><th /></tr></thead><tbody>
-        {rows.map((r, i) => (<tr key={i}>
-          <td>{r.name}{result.lines[i].rateSource === 'override' && <span className="notice"> (override; catalog {formatINR(r.catalogRate)})</span>}</td>
-          <td><input style={{ width: 80 }} inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} /></td>
-          <td>{r.unit}</td>
-          <td><input style={{ width: 110 }} inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}
-            onChange={(e) => setRow(i, { rateStr: e.target.value })} /></td>
-          <td>{formatINR(result.lines[i].amount)}</td>
-          <td><button type="button" className="secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></td></tr>))}</tbody></table>}
-      {hasOverride && <label>Reason for rate override (required)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
-      <div className="card" style={{ width: 'min(760px,100%)', marginTop: '1rem' }}>
-        <div className="grid2">
-          <label>System size (kW)<input type="number" step="0.01" min="0" value={kw} onChange={(e) => setKw(e.target.value)} /></label>
-          <label>Discount (₹)<input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} /></label>
-          <label>Valid for (days)<input type="number" min="0" value={validDays} onChange={(e) => setValidDays(e.target.value)} /></label>
-          {gstEnabled && <label>GST type<select value={mode} onChange={(e) => setMode(e.target.value as 'intra' | 'inter')}>
-            <option value="intra">Same state (CGST + SGST)</option><option value="inter">Other state (IGST)</option></select></label>}
+        <div className="stack sticky">
+          <Card title="Summary">
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div className="form-grid">
+                <label className="field">System size (kW)<input type="number" step="0.01" min="0" value={kw} onChange={(e) => setKw(e.target.value)} /></label>
+                <label className="field">Valid for (days)<input type="number" min="0" value={validDays} onChange={(e) => setValidDays(e.target.value)} /></label>
+              </div>
+              <label className="field">Discount (₹)<input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></label>
+              {gstEnabled && <label className="field">GST type<select value={mode} onChange={(e) => setMode(e.target.value as 'intra' | 'inter')}>
+                <option value="intra">Same state (CGST + SGST)</option><option value="inter">Other state (IGST)</option></select></label>}
+              <div className="totals-box" style={{ marginTop: 6 }}>
+                <div className="line"><span>Subtotal</span><span>{formatINR(result?.totals.subtotal ?? 0)}</span></div>
+                {!!result?.totals.discount && <div className="line"><span>Discount</span><span>− {formatINR(result.totals.discount)}</span></div>}
+                {gstEnabled && result && <>
+                  {mode === 'intra' ? <><div className="line"><span>CGST</span><span>{formatINR(result.totals.cgst)}</span></div>
+                    <div className="line"><span>SGST</span><span>{formatINR(result.totals.sgst)}</span></div></>
+                    : <div className="line"><span>IGST</span><span>{formatINR(result.totals.igst)}</span></div>}</>}
+                {!!result?.totals.roundOff && <div className="line"><span>Round off</span><span>{formatINR(result.totals.roundOff)}</span></div>}
+                <div className="grand"><span className="muted">Total payable</span><b>{formatINR(result?.totals.grandTotal ?? 0)}</b></div>
+              </div>
+              <button className="btn btn-primary btn-block" style={{ height: 42 }}>Save draft</button>
+              <button type="button" className="btn btn-block" onClick={() => nav(-1)}>Cancel</button>
+              <p className="subtle" style={{ fontSize: 12 }}>Formula: {STANDARD_REF.id} (default, until the client's formula is added).</p>
+            </div>
+          </Card>
         </div>
-        <label>Notes (internal and printed)<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-        <label>Terms and conditions<textarea rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} /></label>
-        {result && <div><p>Subtotal {formatINR(result.totals.subtotal)} · Discount {formatINR(result.totals.discount)}
-          {gstEnabled && <> · CGST {formatINR(result.totals.cgst)} · SGST {formatINR(result.totals.sgst)} · IGST {formatINR(result.totals.igst)}</>}</p>
-          <p style={{ fontSize: '1.3rem' }}>Total payable: <b>{formatINR(result.totals.grandTotal)}</b></p></div>}
-        <p className="hint">Rates are copied from the catalog into this quotation now. Later catalog changes do not affect it unless you click "Refresh catalog rates".
-          Formula: {STANDARD_REF.id} (default).</p>
-        <div className="row-form"><button>Save draft</button><button type="button" className="secondary" onClick={() => nav(-1)}>Cancel</button></div>
       </div>
     </form>
   );

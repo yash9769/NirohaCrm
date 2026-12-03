@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { STAGE_LABEL } from '../../domain/types';
+import { formatINR } from '../../domain/money';
 import type { Quotation } from '../../domain/types';
+import { Icon } from '../../components/Icon';
+import { Alert, Empty, Loading, PageHeader, QuoteBadge } from '../../components/ui';
 import { BLANK_COMPANY, useCompany } from '../settings/useCompany';
 import { createRevision, deleteDraft, fetchQuotation, issueQuotation, moveStatus } from './api';
 import { PrintSheet, type PrintMode } from './PrintSheet';
@@ -16,47 +18,56 @@ export function QuotationView() {
   const [q, setQ] = useState<Quotation | null | undefined>(undefined);
   const [mode, setMode] = useState<PrintMode>('detailed');
   const [err, setErr] = useState('');
-  const load = useCallback(() => fetchQuotation(id).then(setQ).catch(() => setErr('Could not load this quotation.')), [id]);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => fetchQuotation(id).then(setQ).catch(() => { setErr('Could not load this quotation.'); setQ(null); }), [id]);
   useEffect(() => { load(); }, [load]);
 
   async function run(fn: () => Promise<unknown>) {
-    setErr('');
+    setErr(''); setBusy(true);
     try { await fn(); await load(); }
-    catch { setErr('Action refused. This may be a permission limit, or someone else issued a number at the same moment; try again.'); }
+    catch { setErr('Action refused. This may be a permission limit, or someone else issued a number at the same moment; please try again.'); }
+    setBusy(false);
   }
-  if (q === undefined) return err ? <p className="error">{err}</p> : <p>Loading…</p>;
-  if (q === null) return <p>Quotation not found.</p>;
+  if (q === undefined) return <Loading />;
+  if (q === null) return <><Alert>{err}</Alert><Empty icon="quote" title="Quotation not found" action={<Link className="btn" to="/quotations">All quotations</Link>} /></>;
+  const mine = q.createdBy === user?.uid;
+  const canEditDraft = q.status === 'draft' && (admin || (mine && !q.hasOverride));
   const frozen = q.status !== 'draft';
+  const c = q.customerSnapshot;
   return (
-    <section>
+    <>
       <div className="no-print">
-        <div className="row-form" style={{ alignItems: 'center' }}>
-          <h2 style={{ margin: 0, marginRight: 'auto' }}>{q.number ?? 'Draft quotation'} <small>({q.status}{q.revision > 1 ? `, revision ${q.revision}` : ''})</small></h2>
-          <div role="group" aria-label="Print mode">
-            <button className={mode === 'detailed' ? '' : 'secondary'} onClick={() => setMode('detailed')}>Detailed</button>{' '}
-            <button className={mode === 'summary' ? '' : 'secondary'} onClick={() => setMode('summary')}>Summary</button></div>
-          <button onClick={() => window.print()}>Print / Save as PDF</button>
-        </div>
-        {err && <p className="error">{err}</p>}
-        <div className="row-form" style={{ margin: '.6rem 0' }}>
+        <PageHeader back={{ to: '/quotations', label: 'Quotations' }} title={q.number ?? 'Draft quotation'} badge={<QuoteBadge status={q.status} />}
+          sub={<>{c.companyName ?? c.name} · <b>{formatINR(q.totals.grandTotal)}</b>{q.revision > 1 ? ` · revision ${q.revision}` : ''}</>}
+          actions={<>
+            <div className="seg" role="group" aria-label="Print mode">
+              <button className={mode === 'detailed' ? 'on' : ''} onClick={() => setMode('detailed')}>Detailed</button>
+              <button className={mode === 'summary' ? 'on' : ''} onClick={() => setMode('summary')}>Summary</button></div>
+            <button className="btn btn-primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print / Save as PDF</button>
+          </>} />
+        <Alert>{err}</Alert>
+        <div className="card" style={{ marginBottom: 18 }}><div className="card-body" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '14px 20px' }}>
           {q.status === 'draft' && <>
-            <Link to={`/quotations/${id}/edit`}><button className="secondary">Edit</button></Link>
-            <button disabled={q.hasOverride && !admin} title={q.hasOverride && !admin ? 'Quotations with a rate override can only be issued by an admin' : ''}
-              onClick={() => confirm('Issue this quotation? A number is assigned and the rates, items and totals are frozen.') && run(() => issueQuotation(q, user!.uid))}>Issue quotation</button>
-            {admin && <button className="secondary" onClick={() => confirm('Delete this draft?') && run(async () => { await deleteDraft(id); nav('/quotations'); })}>Delete draft</button>}</>}
+            {canEditDraft && <Link className="btn" to={`/quotations/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>}
+            {canEditDraft && <button className="btn btn-primary" disabled={busy}
+              onClick={() => confirm('Issue this quotation? A number is assigned and the rates, items and totals are frozen.') && run(() => issueQuotation(q, user!.uid))}><Icon name="check" size={16} />Issue quotation</button>}
+            {!canEditDraft && <span className="muted">{q.hasOverride ? 'This draft has a rate override; only an admin can edit or issue it.' : 'Only the person who created this draft, or an admin, can edit or issue it.'}</span>}
+            {admin && <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Delete this draft?') && run(async () => { await deleteDraft(id); nav('/quotations'); })}><Icon name="trash" size={16} />Delete draft</button>}</>}
           {q.status === 'issued' && <>
-            <button onClick={() => run(() => moveStatus(id, 'accepted', prompt('Note (optional)') ?? ''))}>Mark accepted</button>
-            <button className="secondary" onClick={() => run(() => moveStatus(id, 'rejected', prompt('Reason (optional)') ?? ''))}>Mark rejected</button></>}
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => moveStatus(id, 'accepted', prompt('Note (optional)') ?? ''))}><Icon name="check" size={16} />Mark accepted</button>
+            <button className="btn" disabled={busy} onClick={() => run(() => moveStatus(id, 'rejected', prompt('Reason (optional)') ?? ''))}><Icon name="x" size={16} />Mark rejected</button></>}
+          {frozen && <button className="btn" disabled={busy || (q.hasOverride && !admin)}
+            onClick={() => run(async () => nav(`/quotations/${await createRevision(q, user!.uid)}/edit`))}><Icon name="copy" size={16} />Create revision</button>}
           {(q.status === 'issued' || q.status === 'accepted') && admin &&
-            <button className="secondary" onClick={() => confirm('Cancel this quotation? This cannot be undone.') && run(() => moveStatus(id, 'cancelled', prompt('Reason (optional)') ?? ''))}>Cancel quotation</button>}
-          {frozen && <button className="secondary" disabled={q.hasOverride && !admin}
-            onClick={() => run(async () => nav(`/quotations/${await createRevision(q, user!.uid)}/edit`))}>Create revision (new draft)</button>}
-          {q.leadId && <Link to={`/leads/${q.leadId}`}>Lead</Link>}{q.customerId && <Link to={`/customers/${q.customerId}`}>Customer</Link>}
+            <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Cancel this quotation? This cannot be undone.') && run(() => moveStatus(id, 'cancelled', prompt('Reason (optional)') ?? ''))}>Cancel quotation</button>}
+          <span style={{ flex: 1 }} />
+          {q.leadId && <Link className="btn btn-ghost" to={`/leads/${q.leadId}`}><Icon name="leads" size={15} />Lead</Link>}
+          {q.customerId && <Link className="btn btn-ghost" to={`/customers/${q.customerId}`}><Icon name="customers" size={15} />Customer</Link>}
         </div>
-        {frozen && <p className="hint">Rates and totals are frozen. To change a price, create a revision.{q.statusNote ? ` Note: ${q.statusNote}` : ''}</p>}
-        {q.leadId && <p className="hint">Lead stage reminder: after sending, move the lead to "{STAGE_LABEL.quotation_sent}".</p>}
+        {frozen && <div className="alert info" style={{ margin: '0 20px 14px' }}><Icon name="alert" size={17} /><div>Rates and totals are frozen. To change a price, create a revision.{q.statusNote ? ` Note: ${q.statusNote}` : ''}</div></div>}
+        </div>
       </div>
-      <PrintSheet q={q} company={company} mode={mode} />
-    </section>
+      <div className="paper"><PrintSheet q={q} company={company} mode={mode} /></div>
+    </>
   );
 }

@@ -1,32 +1,45 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatINR } from '../../domain/money';
-import { fmtDate } from '../../firebase/data';
-import type { Quotation } from '../../domain/types';
+import { fmtDate, useUsers } from '../../firebase/data';
+import type { Quotation, QuoteStatus } from '../../domain/types';
+import { Icon } from '../../components/Icon';
+import { Alert, Empty, Loading, PageHeader, QuoteBadge } from '../../components/ui';
 import { fetchQuotations } from './api';
 
+const TABS: ['' | QuoteStatus, string][] = [['', 'All'], ['draft', 'Drafts'], ['issued', 'Issued'], ['accepted', 'Accepted'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled']];
+
 export function QuotationList() {
+  const users = useUsers();
   const [rows, setRows] = useState<Quotation[] | null>(null);
   const [err, setErr] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<'' | QuoteStatus>('');
   const [q, setQ] = useState('');
   useEffect(() => { fetchQuotations().then(setRows).catch(() => setErr('Could not load quotations.')); }, []);
   const shown = useMemo(() => (rows ?? []).filter((r) => (!status || r.status === status)
-    && (!q || (r.number ?? '').toLowerCase().includes(q.toLowerCase()) || r.customerSnapshot.name.toLowerCase().includes(q.toLowerCase()))), [rows, status, q]);
+    && (!q || (r.number ?? '').toLowerCase().includes(q.toLowerCase()) || r.customerSnapshot.name.toLowerCase().includes(q.toLowerCase())
+      || (r.customerSnapshot.companyName ?? '').toLowerCase().includes(q.toLowerCase()))), [rows, status, q]);
   return (
-    <section>
-      <div className="row-form" style={{ alignItems: 'center', marginBottom: '.8rem' }}>
-        <h2 style={{ margin: 0, marginRight: 'auto' }}>Quotations</h2>
-        <input placeholder="Search number / customer" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>
-          {['draft', 'issued', 'accepted', 'rejected', 'cancelled'].map((s) => <option key={s}>{s}</option>)}</select>
-        <Link to="/quotations/new"><button>+ New quotation</button></Link>
-      </div>
-      {err && <p className="error">{err}</p>}
-      {!rows && !err && <p>Loading…</p>}
-      {rows && <table><thead><tr><th>Number</th><th>Customer</th><th>Total</th><th>Status</th><th>Created</th></tr></thead>
-        <tbody>{shown.map((r) => (<tr key={r.id}><td><Link to={`/quotations/${r.id}`}>{r.number ?? 'Draft'}</Link></td>
-          <td>{r.customerSnapshot.name}</td><td>{formatINR(r.totals.grandTotal)}</td><td>{r.status}</td><td>{fmtDate(r.createdAt, false)}</td></tr>))}</tbody></table>}
-    </section>
+    <>
+      <PageHeader title="Quotations" sub="Drafts can be edited. Issued quotations are numbered and frozen."
+        actions={<Link className="btn btn-primary" to="/quotations/new"><Icon name="plus" size={16} />New quotation</Link>} />
+      <div className="tabs" role="tablist">{TABS.map(([v, label]) => (
+        <button key={v} role="tab" aria-selected={status === v} className={status === v ? 'on' : ''} onClick={() => setStatus(v)}>{label}
+          <span className="n">{(rows ?? []).filter((r) => !v || r.status === v).length}</span></button>))}</div>
+      <div className="toolbar"><div className="search"><Icon name="search" size={16} /><input placeholder="Search number or customer" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <Alert>{err}</Alert>
+      {!rows && !err && <Loading />}
+      {rows && <div className="card">
+        {shown.length ? <div className="table-wrap"><table className="table">
+          <thead><tr><th>Quotation</th><th>Customer</th><th className="r">Amount</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody>{shown.map((r) => (<tr key={r.id}>
+            <td><Link className="primary" to={`/quotations/${r.id}`}>{r.number ?? 'Draft'}</Link>{r.revision > 1 && <div className="secondary">Revision {r.revision}</div>}</td>
+            <td><div className="primary">{r.customerSnapshot.companyName ?? r.customerSnapshot.name}</div>{r.customerSnapshot.companyName && <div className="secondary">{r.customerSnapshot.name}</div>}</td>
+            <td className="r"><b>{formatINR(r.totals.grandTotal)}</b></td><td><QuoteBadge status={r.status} /></td>
+            <td><div>{fmtDate(r.createdAt, false)}</div><div className="secondary">{users[r.createdBy]?.displayName ?? ''}</div></td></tr>))}</tbody></table></div>
+          : <Empty icon="quote" title={rows.length ? 'No quotations here' : 'No quotations yet'} text={rows.length ? 'Try another tab or search.' : 'Create one from a lead, a customer, or here.'}
+            action={!rows.length && <Link className="btn btn-primary" to="/quotations/new"><Icon name="plus" size={16} />New quotation</Link>} />}
+      </div>}
+    </>
   );
 }
