@@ -6,11 +6,12 @@ export function Layout() {
   const admin = profile?.role === 'admin';
   return (
     <div className="shell">
-      <nav>
+      <nav className="no-print">
         <strong>Niroha CRM</strong>
         <NavLink to="/">Dashboard</NavLink>
         <NavLink to="/leads">Leads</NavLink>
         <NavLink to="/customers">Customers</NavLink>
+        <NavLink to="/quotations">Quotations</NavLink>
         <NavLink to="/catalog">Catalog</NavLink>
         {admin && <NavLink to="/users">Users</NavLink>}
         {admin && <NavLink to="/settings">Settings</NavLink>}

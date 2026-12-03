@@ -49,11 +49,15 @@ Web CRM for **Niroha** (Niroha Ecotech Foundation / Niroha Solar Solutions, Bela
 | 2026-12-03 | Rules change: all active users may read the user directory (names for timelines). |
 | 2026-12-03 | Dashboard avoids composite indexes: counts per stage; revenue from `leads where wonAt >= FY start` filtered client-side. Only `interactions` composite indexes needed. |
 | 2026-12-03 | Backup is export-only (JSON download). Restore is a developer task (documented later) because import must obey the rules. |
+| 2026-12-03 | User asked to create `main` (from first commit) and open draft PR #1. Repo default-branch change is blocked from this environment; user can switch it in GitHub settings. |
+| 2026-12-03 | Quotation engine: pure TS in `src/engine`, integer paise, formula registry. `standard_v1` is a labelled DEFAULT placeholder (qty x rate, proportional discount, per-line GST, round to whole rupee) until the client's formula arrives; it will be added as a new formula id, old quotations keep theirs. Invariants test proves engine output always satisfies the rules' totals checks. |
+| 2026-12-03 | Quotations built & e2e-verified: builder (from lead/customer/picker, catalog lines, admin-only rate override with reason, refresh rates, discount, GST intra/inter when enabled), issue in a transaction (gapless `QT/<FY>/<nnnn>`, freezes doc, logs a history entry), accept/reject/cancel, revisions as new drafts, Detailed/Summary A4 print with amount in words. PDFs checked visually. |
 
 ## Not built yet (blocked)
-- Quotation engine, quotation UI, bill UI, dual-mode printing: need client formula + sample quotations, and the bill-model answer.
+- Client's real formula (placeholder `standard_v1` in use) — needs formula + sample quotations.
+- Bills UI and bill printing — needs the bill-model answer (rules already exist).
 - Deployment: needs the subdomain and the new Firebase project.
-- Not yet done: user manual, Playwright tests in CI (none; tests run locally), viewing quotations/bills on customer page.
+- Not yet done: user manual, CI pipeline (tests run locally only). See the "Known gaps" list in the latest chat summary / PR description.
 
 ## Status
-Phase 1 approved. Phase 2: app modules except quotations/bills/print are built and tested. Waiting on: subdomain, formula + sample quotations, bill model.
+Phase 1 approved. Phase 2: all modules except bills are built and tested (quotation formula is a placeholder). Waiting on: subdomain, formula + sample quotations, bill model.

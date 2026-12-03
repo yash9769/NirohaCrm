@@ -119,11 +119,53 @@ async function seedAdmin() {
     // settings + backup download
     await page.click('a:has-text("Settings")');
     await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
+    await page.check('label:has-text("Show GST fields") input');
     await page.click('form:has-text("Company profile") button:has-text("Save")');
     await page.waitForSelector('text=Saved.');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download full backup")')]);
     assert.match(dl.suggestedFilename(), /^niroha-crm-backup-\d{4}-\d{2}-\d{2}\.json$/);
     await page.waitForSelector('text=Backup downloaded');
+
+    // quotation: build from customer, GST intra-state, issue (freeze + numbering), summary vs detailed print
+    await page.click('a:has-text("Quotations")');
+    await page.click('text=+ New quotation');
+    await page.selectOption('label:has-text("Pick an existing customer") select', { label: 'Ramesh Patil (Patil Industries)' });
+    await page.selectOption('select:has(option:has-text("Add component"))', { index: 1 });
+    await page.click('button:has-text("Add")');
+    await page.fill('tbody tr input >> nth=0', '2');
+    await page.waitForSelector('text=Total payable: ₹39,201.00');
+    await page.click('button:has-text("Save draft")');
+    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.waitForSelector('.watermark');
+    await page.click('button:has-text("Issue quotation")');
+    await page.waitForSelector('h2:has-text("QT/")');
+    assert.match(await page.innerText('h2 >> nth=0'), /QT\/\d{4}-\d{2}\/0001/);
+    await page.waitForSelector('.items td:has-text("₹17,500.50")');       // detailed shows rate
+    await page.waitForSelector('.totals td:has-text("CGST")');
+    await page.waitForSelector('.words:has-text("Thirty Nine Thousand Two Hundred One")');
+    // print stylesheet: app chrome hidden; optionally save PDFs for a visual check (E2E_PDF_DIR)
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.locator('nav').isVisible(), false, 'nav hidden when printing');
+    for (const el of await page.locator('.no-print').all()) assert.equal(await el.isVisible(), false, 'controls hidden when printing');
+    if (process.env.E2E_PDF_DIR) await page.pdf({ path: `${process.env.E2E_PDF_DIR}/quote-detailed.pdf`, format: 'A4' });
+    await page.emulateMedia({ media: 'screen' });
+    await page.click('button:has-text("Summary")');
+    await page.waitForSelector('.summary .big:has-text("₹39,201.00")');
+    if (process.env.E2E_PDF_DIR) { await page.emulateMedia({ media: 'print' }); await page.pdf({ path: `${process.env.E2E_PDF_DIR}/quote-summary.pdf`, format: 'A4' }); await page.emulateMedia({ media: 'screen' }); }
+    assert.equal(await page.locator('.items').count(), 0, 'summary must not list components/rates');
+    assert.equal(await page.locator('button:has-text("Edit")').count(), 0, 'issued quotation has no Edit');
+    // revision = new draft copy
+    await page.click('button:has-text("Create revision")');
+    await page.waitForSelector('h2:has-text("Edit draft quotation")');
+    // admin override needs a reason
+    await page.fill('tbody tr input >> nth=1', '15000');
+    await page.waitForSelector('text=Reason for rate override');
+    await page.click('button:has-text("Save draft")');
+    await page.waitForSelector('text=Enter a reason for the rate override.');
+    await page.fill('label:has-text("Reason for rate override") input', 'Festival offer');
+    await page.click('button:has-text("Save draft")');
+    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.waitForSelector('text=revision 2');
 
     // user management: add staff, then confirm staff is blocked from the admin screen
     await page.click('a:has-text("Users")');
@@ -142,6 +184,21 @@ async function seedAdmin() {
     assert.equal(await page.locator('a:has-text("Users")').count(), 0, 'staff must not see Users link');
     await page.click('a:has-text("Leads")');
     await page.waitForSelector('text=Ramesh Patil');
+    // staff: can draft+issue a quotation, cannot change a rate, cannot issue an override draft
+    await page.click('a:has-text("Quotations")');
+    await page.click('text=+ New quotation');
+    await page.selectOption('label:has-text("Pick an existing customer") select', { index: 1 });
+    await page.selectOption('select:has(option:has-text("Add component"))', { index: 1 });
+    await page.click('button:has-text("Add")');
+    assert.equal(await page.locator('tbody tr input >> nth=1').isDisabled(), true, 'staff cannot edit rates');
+    await page.click('button:has-text("Save draft")');
+    await page.waitForSelector('h2:has-text("Draft quotation")');
+    await page.click('button:has-text("Issue quotation")');
+    await page.waitForSelector('h2:has-text("QT/")');
+    assert.match(await page.innerText('h2 >> nth=0'), /0002/);   // gapless numbering continues
+    await page.click('a:has-text("Quotations")');
+    await page.click('tr:has-text("draft") a');                     // admin's override draft
+    assert.equal(await page.locator('button:has-text("Issue quotation")').isDisabled(), true, 'override draft is admin-only to issue');
 
     assert.deepEqual(errors, [], 'no uncaught page errors');
     await browser.close();

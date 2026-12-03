@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from '../../firebase/init';
+import { resetCompanyCache } from './useCompany';
 
 interface Company {
   name: string; address: string; phone: string; email: string; gstin: string; pan: string;
@@ -27,7 +28,7 @@ export function Settings() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    try { await setDoc(doc(db, 'settings', 'company'), { ...c, updatedAt: serverTimestamp() }); setMsg('Saved.'); }
+    try { await setDoc(doc(db, 'settings', 'company'), { ...c, updatedAt: serverTimestamp() }); resetCompanyCache(); setMsg('Saved.'); }
     catch { setMsg('Could not save.'); }
   }
   async function backup() {

@@ -7,8 +7,9 @@ Static React + TypeScript (Vite) app on Firebase Spark (Hosting, Firestore, Auth
 |---|---|
 | `npm install` | Install pinned dependencies |
 | `npm run typecheck` / `npm run build` | Type-check / production build into `dist/` |
+| `npm run test:unit` | Quotation engine unit tests |
 | `npm run test:rules` | Firestore security-rules tests in the emulator (needs Java) |
-| `npm run test:e2e` | Builds against emulators and drives the real app in Chromium (needs Playwright's Chromium) |
+| `npm run test:e2e` | Builds against emulators and drives the real app in Chromium (needs Playwright's Chromium). Set `E2E_PDF_DIR=/some/dir` to also save the printed quotation PDFs |
 
 ## First-time Firebase setup (once a project exists)
 1. Create a **new, separate** Firebase project (Spark plan; never add a billing account). Enable Authentication → Email/Password and Firestore (production mode).

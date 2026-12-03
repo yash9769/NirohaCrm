@@ -29,3 +29,26 @@ th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--li
 .tl small { color:#5b6661; }
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:.8rem; }
 .stat { background:#fff; border:1px solid var(--line); border-radius:8px; padding:1rem; } .stat b { font-size:1.6rem; display:block; }
+
+/* ---------- quotation / bill print sheet ---------- */
+.sheet { background:#fff; max-width:210mm; margin:1rem auto; padding:14mm; border:1px solid var(--line); position:relative; font-size:13px; line-height:1.4; }
+.sheet h1 { margin:0 0 .2rem; font-size:20px; } .sheet h2 { margin:0; font-size:18px; letter-spacing:.1em; }
+.sheet-head { display:flex; justify-content:space-between; gap:1rem; border-bottom:2px solid var(--brand); padding-bottom:.6rem; }
+.right { text-align:right; } .r { text-align:right; }
+.billto { margin:.8rem 0; }
+.items, .totals { width:100%; border-collapse:collapse; margin:.6rem 0; }
+.items th, .items td { border:1px solid #999; padding:.3rem .4rem; } .items th { background:#eef3f0; }
+.totals { width:55%; margin-left:auto; } .totals td { padding:.2rem .4rem; border-bottom:1px solid #ddd; }
+.totals .grand td { font-weight:700; font-size:15px; border-top:2px solid #333; }
+.summary .big { font-size:20px; margin-top:1.2rem; }
+.words { font-style:italic; margin:.6rem 0; }
+.pre { white-space:pre-wrap; }
+.sig { margin-top:2.5rem; text-align:right; }
+.watermark { position:absolute; inset:0; display:grid; place-items:center; font-size:110px; color:rgba(0,0,0,.06); transform:rotate(-25deg); pointer-events:none; }
+@page { size:A4; margin:10mm; }
+@media print {
+  .no-print, nav { display:none !important; }
+  body { background:#fff; } .shell main { padding:0; max-width:none; }
+  .sheet { border:none; margin:0; padding:0; max-width:none; }
+  .items tr, .totals tr { break-inside:avoid; }
+}

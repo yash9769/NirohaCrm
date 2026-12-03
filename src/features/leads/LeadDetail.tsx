@@ -63,6 +63,7 @@ export function LeadDetail() {
         {lead.customerId
           ? <Link to={`/customers/${lead.customerId}`}><button className="secondary">View customer</button></Link>
           : <button className="secondary" onClick={() => run(async () => { await convertLead(lead, user!.uid); })}>Convert to customer</button>}
+        <Link to={`/quotations/new?leadId=${id}`}><button className="secondary">Create quotation</button></Link>
         <Link to={`/leads/${id}/edit`}><button className="secondary">Edit</button></Link>
       </div>
       <p><b>{STAGE_LABEL[lead.stage]}</b> · {lead.phone}{lead.email ? ` · ${lead.email}` : ''}{lead.systemSizeKw ? ` · ${lead.systemSizeKw} kW` : ''}

@@ -47,3 +47,21 @@ export interface Component {
   rate: number; hsn?: string; gstRate?: number; active: boolean; rev: number;
   createdAt: Timestamp; updatedAt: Timestamp;
 }
+
+export type QuoteStatus = 'draft' | 'issued' | 'accepted' | 'rejected' | 'cancelled';
+export interface CustomerSnapshot {
+  name: string; companyName?: string; phone?: string; email?: string; address?: string; gstin?: string;
+}
+export interface Quotation {
+  id: string; status: QuoteStatus; number?: string; seq?: number; fy?: string;
+  leadId?: string; customerId?: string; revisionOf?: string; revision: number;
+  customerSnapshot: CustomerSnapshot;
+  formula: import('../engine').FormulaRef;
+  variables: Record<string, number | string>;
+  lines: import('../engine').PricedLine[];
+  totals: import('../engine').Totals;
+  gst: { enabled: boolean; mode: 'intra' | 'inter' };
+  hasOverride: boolean; overrideReason?: string;
+  pricedAt: Timestamp; validUntil?: Timestamp; notes?: string; terms?: string; statusNote?: string;
+  createdBy: string; createdAt: Timestamp; updatedAt: Timestamp; issuedAt?: Timestamp; issuedBy?: string;
+}
