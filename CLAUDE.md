@@ -32,8 +32,9 @@ Web CRM for **Niroha** (Niroha Ecotech Foundation / Niroha Solar Solutions, Bela
 ## Open questions (user must answer / obtain from client)
 - [ ] Client's actual **formula logic and sample quotations** (user to get from client). Blocks the engine.
 - [ ] Are **GST fields required**? (Designed as optional/toggle in the meantime.)
-- [ ] Which **subdomain**? (Needed for Auth authorized domains and deploy.)
-- [ ] Free-plan risk decisions (10 items in the table at the bottom of `docs/free-plan-risks.md`): separate Firebase project, staff vs admin permissions, bill model, backups, no photo uploads, Vite vs Next.
+- [ ] Which **subdomain**? User will provide shortly. Needed for Auth authorized domains and deploy.
+- [ ] **Bill model** (one per quotation vs staged; payment tracking) — user will say later. Do not build bills UI until answered.
+- [ ] Remaining free-plan items (backups = manual JSON export; no photo uploads; no email/SMS) — proceeding with defaults in `docs/free-plan-risks.md` unless user objects.
 
 ## Decisions log
 | Date | Decision |
@@ -42,6 +43,8 @@ Web CRM for **Niroha** (Niroha Ecotech Foundation / Niroha Solar Solutions, Bela
 | 2026-12-03 | Tooling pinned: firebase-tools 15.38.0, firebase 13.4.0, @firebase/rules-unit-testing 6.0.0, vitest 5.1.2, typescript 7.0.2 (`save-exact=true`). Run rules tests with `npm run test:rules` (needs Java; emulator verified working). |
 | 2026-12-03 | PROPOSED (awaiting review): React+Vite SPA; money as integer paise; roles in `users/{uid}` (no custom claims on Spark); quotation numbers assigned at issue via per-FY counter docs; issued quotations/bills are frozen; history (`interactions`) is append-only; no hard deletes. See `docs/architecture.md`, `docs/data-model.md`. |
 | 2026-12-03 | Firestore rules + 59 emulator tests written (`firestore.rules`, `tests/rules/`). |
+| 2026-12-03 | USER CONFIRMED: separate Firebase project from attendance system; permission defaults accepted (staff draft/issue quotations without overrides, admin-only overrides and bills, staff see all leads/customers); stack = best-fit, I chose **React + TypeScript + Vite static SPA**. |
+| 2026-12-03 | Building order: app scaffold -> auth/users -> leads+interactions -> customers -> catalog -> dashboard. Quotation engine/quotations/bills/print wait for formula + bill answers. |
 
 ## Status
-Phase 1 (design + rules) complete, **awaiting user review**. No app code written yet.
+Phase 1 (design + rules) approved. Phase 2 (app build) in progress; see git log.

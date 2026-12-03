@@ -3,3 +3,5 @@ node_modules/
 .firebase/
 firestore-debug.log
 ui-debug.log
+dist/
+.env.local

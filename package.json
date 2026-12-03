@@ -9,13 +9,26 @@
   },
   "scripts": {
     "test:rules": "firebase emulators:exec --only firestore --project niroha-crm-test \"vitest run --config vitest.rules.config.ts\"",
-    "emulators": "firebase emulators:start --only firestore --project niroha-crm-test"
+    "emulators": "firebase emulators:start --only firestore --project niroha-crm-test",
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "typecheck": "tsc -p .",
+    "preview": "vite preview"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "firebase": "13.4.0",
     "firebase-tools": "15.38.0",
     "typescript": "7.0.2",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
   }
 }
