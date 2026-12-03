@@ -5,8 +5,9 @@ import { Layout } from './components/Layout';
 import { Users } from './features/users/Users';
 import { Leads } from './features/leads/Leads';
 import { Customers } from './features/customers/Customers';
-
-function Placeholder({ name }: { name: string }) { return <h2>{name}</h2>; }
+import { Catalog } from './features/catalog/Catalog';
+import { Dashboard } from './features/dashboard/Dashboard';
+import { Settings } from './features/settings/Settings';
 
 export function App() {
   const { loading, user, profile, logout } = useAuth();
@@ -24,11 +25,12 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Placeholder name="Dashboard" />} />
+        <Route index element={<Dashboard />} />
         <Route path="leads/*" element={<Leads />} />
         <Route path="customers/*" element={<Customers />} />
-        <Route path="catalog" element={<Placeholder name="Catalog" />} />
+        <Route path="catalog" element={<Catalog />} />
         {profile.role === 'admin' && <Route path="users" element={<Users />} />}
+        {profile.role === 'admin' && <Route path="settings" element={<Settings />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

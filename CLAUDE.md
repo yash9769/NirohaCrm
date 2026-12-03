@@ -45,6 +45,15 @@ Web CRM for **Niroha** (Niroha Ecotech Foundation / Niroha Solar Solutions, Bela
 | 2026-12-03 | Firestore rules + 59 emulator tests written (`firestore.rules`, `tests/rules/`). |
 | 2026-12-03 | USER CONFIRMED: separate Firebase project from attendance system; permission defaults accepted (staff draft/issue quotations without overrides, admin-only overrides and bills, staff see all leads/customers); stack = best-fit, I chose **React + TypeScript + Vite static SPA**. |
 | 2026-12-03 | Building order: app scaffold -> auth/users -> leads+interactions -> customers -> catalog -> dashboard. Quotation engine/quotations/bills/print wait for formula + bill answers. |
+| 2026-12-03 | Built & e2e-verified (real browser + emulators): auth + roles, user admin, leads (board/list, history, follow-ups, site visits, stage changes with mandatory history), customers (B2C/B2B, GSTIN/PAN, contacts, lead conversion), catalog with rate history, dashboard, settings (company profile, GST toggle, JSON backup). |
+| 2026-12-03 | Rules change: all active users may read the user directory (names for timelines). |
+| 2026-12-03 | Dashboard avoids composite indexes: counts per stage; revenue from `leads where wonAt >= FY start` filtered client-side. Only `interactions` composite indexes needed. |
+| 2026-12-03 | Backup is export-only (JSON download). Restore is a developer task (documented later) because import must obey the rules. |
+
+## Not built yet (blocked)
+- Quotation engine, quotation UI, bill UI, dual-mode printing: need client formula + sample quotations, and the bill-model answer.
+- Deployment: needs the subdomain and the new Firebase project.
+- Not yet done: user manual, Playwright tests in CI (none; tests run locally), viewing quotations/bills on customer page.
 
 ## Status
-Phase 1 (design + rules) approved. Phase 2 (app build) in progress; see git log.
+Phase 1 approved. Phase 2: app modules except quotations/bills/print are built and tested. Waiting on: subdomain, formula + sample quotations, bill model.

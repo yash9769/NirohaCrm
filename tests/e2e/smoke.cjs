@@ -30,7 +30,7 @@ async function seedAdmin() {
     for (let i = 0; i < 50; i++) { try { await fetch(URL); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
     const browser = await chromium.launch();
     const page = await browser.newPage();
-    const errors = [];
+    const errors = []; globalThis.__page = page;
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('dialog', (d) => d.accept());
 
@@ -79,6 +79,7 @@ async function seedAdmin() {
     await page.click('button:has-text("View customer")');
     await page.waitForSelector('h2:has-text("Ramesh Patil")');
     await page.click('button:has-text("Edit")');
+    await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Ramesh Patil'));
     await page.selectOption('label:has-text("Type") select', 'company');
     await page.fill('label:has-text("Company name") input', 'Patil Industries');
     await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
@@ -92,6 +93,37 @@ async function seedAdmin() {
     await page.waitForSelector('text=Sent brochure on WhatsApp');
     await page.click('a:has-text("Customers")');
     await page.waitForSelector('td:has-text("B2B")');
+
+    // catalog: admin creates a component, changes the rate -> rate history gets a second entry
+    await page.click('a:has-text("Catalog")');
+    await page.click('button:has-text("+ New component")');
+    await page.fill('label:has-text("Name") input', 'Mono PERC 550W Panel');
+    await page.fill('label:has-text("Rate") input', '18000');
+    await page.fill('label:has-text("HSN") input', '85414300');
+    await page.fill('label:has-text("GST %") input', '12');
+    await page.click('form:has-text("New component") button:has-text("Save")');
+    await page.waitForSelector('td:has-text("₹18,000.00")');
+    await page.click('button:has-text("Edit")');
+    await page.fill('label:has-text("Rate") input', '17500.50');
+    await page.click('form:has-text("Edit:") button:has-text("Save")');
+    await page.waitForSelector('td:has-text("₹17,500.50")');
+    await page.click('button:has-text("History")');
+    await page.waitForSelector('td:has-text("v2")');
+    await page.waitForSelector('td:has-text("v1")');
+
+    // dashboard shows the won deal and stage counts
+    await page.click('a:has-text("Dashboard")');
+    await page.waitForSelector('.stat:has-text("Revenue won this FY (1 deals)")');
+    await page.waitForSelector('.stat:has-text("₹3,50,000.00")');
+
+    // settings + backup download
+    await page.click('a:has-text("Settings")');
+    await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
+    await page.click('form:has-text("Company profile") button:has-text("Save")');
+    await page.waitForSelector('text=Saved.');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download full backup")')]);
+    assert.match(dl.suggestedFilename(), /^niroha-crm-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    await page.waitForSelector('text=Backup downloaded');
 
     // user management: add staff, then confirm staff is blocked from the admin screen
     await page.click('a:has-text("Users")');
@@ -115,4 +147,4 @@ async function seedAdmin() {
     await browser.close();
     console.log('E2E SMOKE OK');
   } finally { server.kill(); }
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { (globalThis.__page ? globalThis.__page.innerText('body').then((t) => console.error('BODY:', t.slice(0,500))) : Promise.resolve()).finally(() => { console.error(String(e).slice(0,300)); process.exit(1); }); });

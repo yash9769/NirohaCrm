@@ -13,6 +13,7 @@ export function Layout() {
         <NavLink to="/customers">Customers</NavLink>
         <NavLink to="/catalog">Catalog</NavLink>
         {admin && <NavLink to="/users">Users</NavLink>}
+        {admin && <NavLink to="/settings">Settings</NavLink>}
         <span className="spacer" />
         <span>{profile?.displayName} ({profile?.role})</span>
         <button onClick={logout}>Sign out</button>
