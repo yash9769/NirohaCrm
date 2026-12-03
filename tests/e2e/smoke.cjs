@@ -72,6 +72,27 @@ async function seedAdmin() {
     await page.click('a:has-text("Leads")');
     await page.waitForSelector('.col:has(h4:has-text("Won (1)")) >> text=Ramesh Patil');
 
+    // convert lead to customer, then edit the customer (company details + GSTIN)
+    await page.click('.lead-card a:has-text("Ramesh Patil")');
+    await page.click('button:has-text("Convert to customer")');
+    await page.waitForSelector('button:has-text("View customer")');
+    await page.click('button:has-text("View customer")');
+    await page.waitForSelector('h2:has-text("Ramesh Patil")');
+    await page.click('button:has-text("Edit")');
+    await page.selectOption('label:has-text("Type") select', 'company');
+    await page.fill('label:has-text("Company name") input', 'Patil Industries');
+    await page.fill('label:has-text("GSTIN") input', '27ABCDE1234F1Z5');
+    await page.click('button:has-text("+ Add contact person")');
+    await page.fill('input[placeholder="Name"]', 'Meena Patil');
+    await page.click('button:has-text("Save")');
+    await page.waitForSelector('text=GSTIN: 27ABCDE1234F1Z5');
+    await page.waitForSelector('text=Meena Patil');
+    await page.fill('textarea >> nth=0', 'Sent brochure on WhatsApp');
+    await page.click('form:has-text("Log communication") button');
+    await page.waitForSelector('text=Sent brochure on WhatsApp');
+    await page.click('a:has-text("Customers")');
+    await page.waitForSelector('td:has-text("B2B")');
+
     // user management: add staff, then confirm staff is blocked from the admin screen
     await page.click('a:has-text("Users")');
     await page.fill('input[placeholder="Full name"]', 'Sanjay Staff');

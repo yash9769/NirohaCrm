@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { fmtDate, useUsers } from '../../firebase/data';
 import { formatINR, rupeesToPaise } from '../../domain/money';
 import { STAGES, STAGE_LABEL, type Interaction, type InteractionType, type Lead, type Stage } from '../../domain/types';
+import { convertLead } from '../customers/api';
 import { addInteraction, changeStage, fetchInteractions, fetchLead, setFollowUp } from './api';
 import { Timeline } from './Timeline';
 
@@ -59,6 +60,9 @@ export function LeadDetail() {
     <section>
       <div className="row-form" style={{ alignItems: 'center' }}>
         <h2 style={{ margin: 0, marginRight: 'auto' }}>{lead.name}{lead.companyName ? ` — ${lead.companyName}` : ''}</h2>
+        {lead.customerId
+          ? <Link to={`/customers/${lead.customerId}`}><button className="secondary">View customer</button></Link>
+          : <button className="secondary" onClick={() => run(async () => { await convertLead(lead, user!.uid); })}>Convert to customer</button>}
         <Link to={`/leads/${id}/edit`}><button className="secondary">Edit</button></Link>
       </div>
       <p><b>{STAGE_LABEL[lead.stage]}</b> · {lead.phone}{lead.email ? ` · ${lead.email}` : ''}{lead.systemSizeKw ? ` · ${lead.systemSizeKw} kW` : ''}

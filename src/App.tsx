@@ -4,6 +4,7 @@ import { Login } from './features/auth/Login';
 import { Layout } from './components/Layout';
 import { Users } from './features/users/Users';
 import { Leads } from './features/leads/Leads';
+import { Customers } from './features/customers/Customers';
 
 function Placeholder({ name }: { name: string }) { return <h2>{name}</h2>; }
 
@@ -25,7 +26,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<Placeholder name="Dashboard" />} />
         <Route path="leads/*" element={<Leads />} />
-        <Route path="customers/*" element={<Placeholder name="Customers" />} />
+        <Route path="customers/*" element={<Customers />} />
         <Route path="catalog" element={<Placeholder name="Catalog" />} />
         {profile.role === 'admin' && <Route path="users" element={<Users />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
