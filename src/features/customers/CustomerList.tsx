@@ -30,14 +30,14 @@ export function CustomerList() {
       {!rows && !err && <Loading />}
       {rows && (
         <div className="card">
-          {shown.length ? <div className="table-wrap"><table className="table">
+          {shown.length ? <div className="table-wrap"><table className="table stack">
             <thead><tr><th>Customer</th><th>Type</th><th>Phone</th><th>City</th><th>GSTIN</th></tr></thead>
             <tbody>{shown.map((c) => (<tr key={c.id}>
-              <td><div className="person"><Avatar name={c.companyName ?? c.name} /><div>
+              <td className="cell-main"><div className="person"><Avatar name={c.companyName ?? c.name} /><div>
                 <Link className="primary" to={`/customers/${c.id}`}>{c.companyName ?? c.name}</Link>
                 {c.companyName && <div className="secondary">{c.name}</div>}</div></div></td>
-              <td className="muted">{c.type === 'company' ? 'Company' : 'Individual'}</td>
-              <td className="num">{c.phone}</td><td className="muted">{c.city ?? '—'}</td><td className="num muted">{c.gstin ?? '—'}</td></tr>))}</tbody></table></div>
+              <td className="muted" data-label="Type">{c.type === 'company' ? 'Company' : 'Individual'}</td>
+              <td className="num" data-label="Phone"><a href={`tel:${c.phone}`}>{c.phone}</a></td><td className="muted" data-label="City">{c.city ?? '—'}</td><td className="num muted" data-label="GSTIN">{c.gstin ?? '—'}</td></tr>))}</tbody></table></div>
             : <Empty icon="customers" title={live.length ? 'No matches' : 'No customers yet'} text={live.length ? 'Try a different search.' : 'Convert a lead or add a customer directly.'} />}
         </div>)}
     </>

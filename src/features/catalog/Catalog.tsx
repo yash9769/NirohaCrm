@@ -59,12 +59,12 @@ export function Catalog() {
       {rows && shown.length > 0 && (cat ? [cat] : cats).filter((c) => shown.some((x) => x.category === c)).map((c) => (
         <div className="card" key={c} style={{ marginBottom: 16 }}>
           <div className="card-head" style={{ paddingBottom: 10 }}><h2>{c}</h2><span className="subtle">{shown.filter((x) => x.category === c).length} {shown.filter((x) => x.category === c).length === 1 ? 'item' : 'items'}</span></div>
-          <div className="table-wrap"><table className="table">
+          <div className="table-wrap"><table className="table stack">
             <thead><tr><th>Component</th><th>Unit</th><th className="r">Rate</th><th>HSN</th><th className="r">GST</th>{admin && <th className="r">Actions</th>}</tr></thead>
             <tbody>{shown.filter((x) => x.category === c).map((x) => (<tr key={x.id} style={x.active ? undefined : { opacity: .55 }}>
-              <td><span className="primary">{x.name}</span>{!x.active && <span className="tag inactive" style={{ marginLeft: 8 }}>Not in use</span>}</td>
-              <td className="muted">{x.unit}</td><td className="r"><b>{formatINR(x.rate)}</b></td><td className="num muted">{x.hsn || '—'}</td><td className="r">{x.gstRate != null ? `${x.gstRate}%` : '—'}</td>
-              {admin && <td className="r" style={{ whiteSpace: 'nowrap' }}><button className="btn btn-sm" onClick={() => edit(x)}><Icon name="edit" size={14} />Edit</button>{' '}
+              <td className="cell-main"><span className="primary">{x.name}</span>{!x.active && <span className="tag inactive" style={{ marginLeft: 8 }}>Not in use</span>}</td>
+              <td className="muted" data-label="Unit">{x.unit}</td><td className="r" data-label="Rate"><b>{formatINR(x.rate)}</b></td><td className="num muted" data-label="HSN">{x.hsn || '—'}</td><td className="r" data-label="GST">{x.gstRate != null ? `${x.gstRate}%` : '—'}</td>
+              {admin && <td className="r cell-actions" style={{ whiteSpace: 'nowrap' }}><button className="btn btn-sm" onClick={() => edit(x)}><Icon name="edit" size={14} />Edit</button>{' '}
                 <button className="btn btn-sm btn-ghost" onClick={() => showHistory(x)}><Icon name="history" size={14} />History</button></td>}</tr>))}</tbody></table></div>
         </div>))}
       {admin && editing && (
@@ -87,8 +87,8 @@ export function Catalog() {
         </Modal>)}
       {hist && (
         <Modal title={`Rate history — ${hist.name}`} onClose={() => setHist(null)}>
-          <table className="table"><thead><tr><th>Version</th><th className="r">Rate</th><th>Changed by</th><th>When</th></tr></thead>
-            <tbody>{hist.items.map((h) => <tr key={h.rev}><td>v{h.rev}</td><td className="r">{formatINR(h.rate)}</td><td>{users[h.changedBy]?.displayName ?? ''}</td><td className="muted">{fmtDate(h.changedAt)}</td></tr>)}</tbody></table>
+          <table className="table stack"><thead><tr><th>Version</th><th className="r">Rate</th><th>Changed by</th><th>When</th></tr></thead>
+            <tbody>{hist.items.map((h) => <tr key={h.rev}><td data-label="Version">v{h.rev}</td><td className="r" data-label="Rate">{formatINR(h.rate)}</td><td data-label="Changed by">{users[h.changedBy]?.displayName ?? ''}</td><td className="muted" data-label="When">{fmtDate(h.changedAt)}</td></tr>)}</tbody></table>
         </Modal>)}
     </>
   );

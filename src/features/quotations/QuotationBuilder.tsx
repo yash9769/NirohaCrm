@@ -143,20 +143,20 @@ export function QuotationBuilder() {
               <button type="button" className="btn btn-sm btn-ghost" onClick={refreshRates} disabled={!rows.length}><Icon name="refresh" size={14} />Refresh catalog rates</button></div>
             <div className="card-body">
               <div className="toolbar" style={{ marginBottom: 12 }}>
-                <select style={{ flex: 1, minWidth: 220 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Component"><option value="">Add component…</option>
+                <select style={{ flex: '1 1 240px' }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Component"><option value="">Add component…</option>
                   {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {formatINR(c.rate)}/{c.unit}</option>)}</select>
                 <button type="button" className="btn" onClick={addComponent} disabled={!pick}><Icon name="plus" size={16} />Add</button>
               </div>
-              {rows.length > 0 && result ? <div className="table-wrap" style={{ margin: '0 -20px' }}><table className="table">
+              {rows.length > 0 && result ? <div className="table-wrap" style={{ margin: '0 -20px' }}><table className="table stack items-edit">
                 <thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th className="r">Amount</th><th /></tr></thead>
                 <tbody>{rows.map((r, i) => (<tr key={i}>
-                  <td><div className="primary">{r.name}</div><div className="secondary">Per {r.unit}{gstEnabled && r.hsn ? `, HSN ${r.hsn}` : ''}{gstEnabled ? `, GST ${r.gstRate}%` : ''}</div>
+                  <td className="cell-main"><div className="primary">{r.name}</div><div className="secondary">Per {r.unit}{gstEnabled && r.hsn ? `, HSN ${r.hsn}` : ''}{gstEnabled ? `, GST ${r.gstRate}%` : ''}</div>
                     {result.lines[i].rateSource === 'override' && <span className="override">Rate changed from catalog {formatINR(r.catalogRate)}</span>}</td>
-                  <td><input className="qty-input" inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} aria-label={`Quantity of ${r.name}`} /></td>
-                  <td><input className="rate-input" inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}
+                  <td className="cell-input" data-label="Quantity"><input className="qty-input" inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} aria-label={`Quantity of ${r.name}`} /></td>
+                  <td className="cell-input" data-label="Rate (₹)"><input className="rate-input" inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}
                     onChange={(e) => setRow(i, { rateStr: e.target.value })} aria-label={`Rate of ${r.name}`} /></td>
-                  <td className="r"><b>{formatINR(result.lines[i].amount)}</b></td>
-                  <td className="r"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${r.name}`} title="Remove"><Icon name="trash" size={15} /></button></td></tr>))}</tbody></table></div>
+                  <td className="r" data-label="Amount"><b>{formatINR(result.lines[i].amount)}</b></td>
+                  <td className="r cell-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${r.name}`} title="Remove"><Icon name="trash" size={15} /><span className="phone-only">Remove</span></button></td></tr>))}</tbody></table></div>
                 : <Empty icon="box" title="No items yet" text="Add panels, inverter, structure, cabling and labour from the catalog." />}
               {hasOverride && <label className="field" style={{ marginTop: 14 }}>Reason for rate override (required)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
             </div>
@@ -194,6 +194,11 @@ export function QuotationBuilder() {
             </div>
           </Card>
         </div>
+      </div>
+      {/* phones: the running total and Save stay in reach at the bottom of the screen */}
+      <div className="savebar" role="region" aria-label="Quotation total">
+        <div><span className="muted">Total payable</span><b className="num">{formatINR(result?.totals.grandTotal ?? 0)}</b></div>
+        <button className="btn btn-primary">Save draft</button>
       </div>
     </form>
   );

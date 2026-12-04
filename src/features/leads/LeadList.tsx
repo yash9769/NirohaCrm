@@ -13,6 +13,7 @@ export function LeadList() {
   const [stage, setStage] = useState<Stage | ''>('');
   const [q, setQ] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
+  const [laneOnPhone, setLaneOnPhone] = useState<Stage>('new_lead'); // phones show one stage at a time
 
   const load = () => { setLeads(null); setErr(''); fetchLeads().then(setLeads).catch(() => setErr('Could not load leads.')); };
   useEffect(load, []);
@@ -48,10 +49,16 @@ export function LeadList() {
       {leads && leads.length === 0 && <div className="card"><Empty icon="leads" title="No leads yet" text="Add your first enquiry to start the pipeline."
         action={<Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link>} /></div>}
       {leads && leads.length > 0 && view === 'board' && (
+        <>
+        <div className="lane-picker" role="group" aria-label="Stage to show">
+          {STAGES.map((s) => (
+            <button key={s} className={laneOnPhone === s ? 'on' : ''} aria-pressed={laneOnPhone === s} onClick={() => setLaneOnPhone(s)}>
+              {STAGE_LABEL[s]}<span>{shown.filter((l) => l.stage === s).length}</span></button>))}
+        </div>
         <div className="board">{STAGES.map((s) => {
           const col = shown.filter((l) => l.stage === s);
           return (
-            <div className="lane" key={s}>
+            <div className={`lane${laneOnPhone === s ? ' on' : ''}`} key={s}>
               <div className="lane-head">
                 <div className="title">{STAGE_LABEL[s]}<span>{col.length}</span></div>
                 <div className="kw-total">{col.reduce((a, l) => a + (l.systemSizeKw ?? 0), 0) ? `${Number(col.reduce((a, l) => a + (l.systemSizeKw ?? 0), 0).toFixed(1))} kW` : 'No size yet'}</div>
@@ -66,18 +73,18 @@ export function LeadList() {
                     {s !== 'won' && s !== 'lost' && <DueChip at={l.nextFollowUpAt} />}
                   </div>
                 </Link>))}
-              {!col.length && <div className="lane-empty">No leads</div>}
+              {!col.length && <div className="lane-empty">No leads in this stage.</div>}
             </div>);
-        })}</div>)}
+        })}</div></>)}
       {leads && leads.length > 0 && view === 'list' && (
-        <div className="card"><div className="table-wrap"><table className="table">
+        <div className="card"><div className="table-wrap"><table className="table stack">
           <thead><tr><th>Lead</th><th>Phone</th><th>Stage</th><th className="r">Size</th><th>Next follow-up</th><th>Updated</th></tr></thead>
           <tbody>{shown.map((l) => (<tr key={l.id}>
-            <td><Link className="primary" to={`/leads/${l.id}`}>{l.name}</Link><div className="secondary">{l.companyName ?? l.city ?? ''}</div></td>
-            <td className="num">{l.phone}</td><td><StageBadge stage={l.stage} /></td>
-            <td className="r">{l.systemSizeKw ? `${l.systemSizeKw} kW` : '—'}</td>
-            <td>{l.nextFollowUpAt ? <DueChip at={l.nextFollowUpAt} /> : <span className="subtle">—</span>}</td>
-            <td className="muted">{fmtDate(l.updatedAt, false)}</td></tr>))}</tbody></table></div>
+            <td className="cell-main"><Link className="primary" to={`/leads/${l.id}`}>{l.name}</Link><div className="secondary">{l.companyName ?? l.city ?? ''}</div></td>
+            <td className="num" data-label="Phone"><a href={`tel:${l.phone}`}>{l.phone}</a></td><td data-label="Stage"><StageBadge stage={l.stage} /></td>
+            <td className="r" data-label="Size">{l.systemSizeKw ? `${l.systemSizeKw} kW` : '—'}</td>
+            <td data-label="Next follow-up">{l.nextFollowUpAt ? <DueChip at={l.nextFollowUpAt} /> : <span className="subtle">—</span>}</td>
+            <td className="muted" data-label="Updated">{fmtDate(l.updatedAt, false)}</td></tr>))}</tbody></table></div>
           {!shown.length && <Empty icon="search" title="No matches" text="Try a different search or filter." />}</div>)}
     </>
   );

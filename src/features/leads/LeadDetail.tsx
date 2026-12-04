@@ -89,6 +89,7 @@ export function LeadDetail() {
       <PageHeader back={{ to: '/leads', label: 'All leads' }} title={lead.name}
         sub={<>{lead.companyName && <span>{lead.companyName}</span>}{lead.city && <span>{lead.city}</span>}{lead.source && <span>Came via {lead.source.toLowerCase()}</span>}</>}
         actions={<>
+          <a className="btn" href={`tel:${lead.phone}`}><Icon name="phone" size={16} />Call</a>
           {lead.customerId
             ? <Link className="btn" to={`/customers/${lead.customerId}`}><Icon name="customers" size={16} />View customer</Link>
             : <button className="btn" disabled={busy} onClick={() => run(async () => { await convertLead(lead, user!.uid); })}><Icon name="customers" size={16} />Convert to customer</button>}
@@ -99,9 +100,8 @@ export function LeadDetail() {
       {lead.stage === 'lost' && <div className="banner lost"><Icon name="x" size={16} />Lost{lead.lostReason ? `: ${lead.lostReason}` : ''}</div>}
       {lead.stage === 'won' && lead.wonValue != null && <div className="banner won"><Icon name="check" size={16} />Won for {formatINR(lead.wonValue)}{lead.wonAt ? ` on ${fmtDate(lead.wonAt, false)}` : ''}</div>}
       <Stepper stage={lead.stage} />
-      <div className="cols">
-        <div className="stack">
-          <dl className="kv">
+      <div className="detail-grid">
+          <dl className="kv area-facts">
             <div><dt>Phone</dt><dd><a href={`tel:${lead.phone}`}>{lead.phone}</a></dd></div>
             <div><dt>Email</dt><dd>{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : 'Not given'}</dd></div>
             <div><dt>System size</dt><dd>{lead.systemSizeKw ? <span className="kw">{lead.systemSizeKw} kW</span> : 'Not known yet'}</dd></div>
@@ -111,23 +111,7 @@ export function LeadDetail() {
             <div><dt>Last updated</dt><dd>{fmtDate(lead.updatedAt)}</dd></div>
             {lead.notes && <div className="full"><dt>Notes</dt><dd className="note">{lead.notes}</dd></div>}
           </dl>
-          <section className="section" aria-labelledby="act-h">
-            <div className="section-head"><h2 id="act-h">Activity</h2><span className="sub">Newest first</span></div>
-            <form className="composer" onSubmit={doLog} aria-label="Log interaction">
-              <div className="types" role="group" aria-label="Interaction type">
-                {LOGGABLE.map(([t, label, icon]) => (
-                  <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}
-              </div>
-              {type === 'site_visit' && <div className="form-grid">
-                <label className="field">Visit date and time<input type="datetime-local" value={visitAt} onChange={(e) => setVisitAt(e.target.value)} /></label>
-                <label className="field">Outcome<input placeholder="For example: roof suits 5 kW, no shadow" value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label></div>}
-              <textarea rows={2} placeholder={type === 'site_visit' ? 'What did you find on site?' : 'What was said or agreed?'} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
-              <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
-            </form>
-            <Timeline items={items} users={users} />
-          </section>
-        </div>
-        <aside className="panel sticky" aria-label="Lead actions">
+          <aside className="panel sticky area-panel" aria-label="Lead actions">
           <section>
             <h3>Move stage</h3>
             <form onSubmit={doStage} style={{ display: 'grid', gap: 10 }} aria-label="Move stage">
@@ -158,6 +142,21 @@ export function LeadDetail() {
               : <p className="muted">No quotations yet.</p>}
           </section>
         </aside>
+          <section className="section area-activity" aria-labelledby="act-h">
+            <div className="section-head"><h2 id="act-h">Activity</h2><span className="sub">Newest first</span></div>
+            <form className="composer" onSubmit={doLog} aria-label="Log interaction">
+              <div className="types" role="group" aria-label="Interaction type">
+                {LOGGABLE.map(([t, label, icon]) => (
+                  <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}
+              </div>
+              {type === 'site_visit' && <div className="form-grid">
+                <label className="field">Visit date and time<input type="datetime-local" value={visitAt} onChange={(e) => setVisitAt(e.target.value)} /></label>
+                <label className="field">Outcome<input placeholder="For example: roof suits 5 kW, no shadow" value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label></div>}
+              <textarea rows={2} placeholder={type === 'site_visit' ? 'What did you find on site?' : 'What was said or agreed?'} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
+              <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
+            </form>
+            <Timeline items={items} users={users} />
+          </section>
       </div>
     </>
   );

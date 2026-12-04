@@ -60,12 +60,12 @@ export function CustomerForm() {
           {f.type === 'company' && <div className="form-section">
             <h3>Other contact persons</h3>
             <div style={{ display: 'grid', gap: 10 }}>
-              {contacts.map((c, i) => (<div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr)) auto', alignItems: 'end' }} key={i}>
+              {contacts.map((c, i) => (<div className="contact-row" key={i}>
                 <label className="field">Name<input value={c.name} onChange={(e) => setContact(i, { name: e.target.value })} /></label>
                 <label className="field">Designation<input value={c.designation ?? ''} onChange={(e) => setContact(i, { designation: e.target.value })} /></label>
                 <label className="field">Phone<input value={c.phone ?? ''} onChange={(e) => setContact(i, { phone: e.target.value })} /></label>
                 <label className="field">Email<input value={c.email ?? ''} onChange={(e) => setContact(i, { email: e.target.value })} /></label>
-                <button type="button" className="btn btn-ghost" onClick={() => set('contacts', contacts.filter((_, j) => j !== i))} aria-label="Remove contact"><Icon name="trash" size={16} /></button></div>))}
+                <button type="button" className="btn btn-ghost" onClick={() => set('contacts', contacts.filter((_, j) => j !== i))} aria-label={`Remove contact ${c.name || i + 1}`}><Icon name="trash" size={16} /><span className="phone-only">Remove contact</span></button></div>))}
               <div><button type="button" className="btn btn-sm" onClick={() => set('contacts', [...contacts, { name: '' }])}><Icon name="plus" size={14} />Add contact person</button></div>
             </div>
           </div>}

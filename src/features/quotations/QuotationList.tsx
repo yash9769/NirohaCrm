@@ -30,13 +30,13 @@ export function QuotationList() {
       <Alert>{err}</Alert>
       {!rows && !err && <Loading />}
       {rows && <div className="card">
-        {shown.length ? <div className="table-wrap"><table className="table">
+        {shown.length ? <div className="table-wrap"><table className="table stack">
           <thead><tr><th>Quotation</th><th>Customer</th><th className="r">Amount</th><th>Status</th><th>Created</th></tr></thead>
           <tbody>{shown.map((r) => (<tr key={r.id}>
-            <td><Link className="primary" to={`/quotations/${r.id}`}>{r.number ?? 'Draft'}</Link>{r.revision > 1 && <div className="secondary">Revision {r.revision}</div>}</td>
-            <td><div className="primary">{r.customerSnapshot.companyName ?? r.customerSnapshot.name}</div>{r.customerSnapshot.companyName && <div className="secondary">{r.customerSnapshot.name}</div>}</td>
-            <td className="r"><b>{formatINR(r.totals.grandTotal)}</b></td><td><QuoteBadge status={r.status} /></td>
-            <td><div>{fmtDate(r.createdAt, false)}</div><div className="secondary">{users[r.createdBy]?.displayName ?? ''}</div></td></tr>))}</tbody></table></div>
+            <td className="cell-main"><Link className="primary" to={`/quotations/${r.id}`}>{r.number ?? 'Draft'}</Link>{r.revision > 1 && <div className="secondary">Revision {r.revision}</div>}</td>
+            <td data-label="Customer"><div><div className="primary">{r.customerSnapshot.companyName ?? r.customerSnapshot.name}</div>{r.customerSnapshot.companyName && <div className="secondary">{r.customerSnapshot.name}</div>}</div></td>
+            <td className="r" data-label="Amount"><b>{formatINR(r.totals.grandTotal)}</b></td><td data-label="Status"><QuoteBadge status={r.status} /></td>
+            <td data-label="Created"><div><div>{fmtDate(r.createdAt, false)}</div><div className="secondary">{users[r.createdBy]?.displayName ?? ''}</div></div></td></tr>))}</tbody></table></div>
           : <Empty icon="quote" title={rows.length ? 'No quotations here' : 'No quotations yet'} text={rows.length ? 'Try another tab or search.' : 'Create one from a lead, a customer, or here.'}
             action={!rows.length && <Link className="btn btn-primary" to="/quotations/new"><Icon name="plus" size={16} />New quotation</Link>} />}
       </div>}

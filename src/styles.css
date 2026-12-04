@@ -34,7 +34,7 @@ p { margin: 0; }
 .muted { color: var(--ink-2); } .subtle { color: var(--ink-3); }
 :focus-visible { outline: 2px solid var(--marigold); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--marigold); color: var(--cell); padding: 8px 14px; border-radius: 6px; font-weight: 600; }
+.skip { position: absolute; left: 12px; top: -80px; z-index: 100; background: var(--marigold); color: var(--cell); padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 6px; font-weight: 600; }
 .skip:focus { top: 12px; }
 main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -363,33 +363,112 @@ table.table { width: 100%; border-collapse: collapse; }
 .watermark { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-num); font-size: 130px; font-weight: 700; color: rgba(27, 42, 74, .05); transform: rotate(-25deg); pointer-events: none; }
 
 /* ───────── Responsive ───────── */
-@media (max-width: 1100px) {
-  .cols { grid-template-columns: 1fr; } .sticky { position: static; }
-  .cols-2 { grid-template-columns: 1fr; }
+/* ───────── Layout grids that reorder on phones ───────── */
+/* Lead and customer pages: facts | actions / activity | actions on desktop; facts, actions, activity on phones */
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "facts panel" "activity panel"; gap: 22px 28px; align-items: start; }
+.detail-grid > .area-facts { grid-area: facts; }
+.detail-grid > .area-panel { grid-area: panel; }
+.detail-grid > .area-activity { grid-area: activity; }
+.lane-picker { display: none; }
+.phone-only { display: none; }
+.savebar { display: none; }
+.contact-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px 14px; align-items: end; }
+
+/* ───────── Laptops (1280–1400px): keep all seven board columns on screen ───────── */
+@media (max-width: 1400px) {
+  :root { --rail-w: 208px; }
+  .content { padding: 24px 24px 48px; }
+  .board { grid-template-columns: repeat(7, minmax(132px, 1fr)); }
+  .lane { padding: 10px 6px 14px; }
+  .deal { padding: 9px 9px; }
 }
+@media (max-width: 1100px) {
+  .cols, .cols-2 { grid-template-columns: minmax(0, 1fr); } .sticky { position: static; }
+  .detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "facts" "panel" "activity"; }
+}
+
+/* ───────── Phones and small tablets ───────── */
 @media (max-width: 860px) {
-  .app { grid-template-columns: 1fr; }
-  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; min-height: 0; transform: translateX(-100%); transition: transform .2s; }
+  html { scroll-padding-top: 72px; } /* focused or scrolled-to fields are never hidden under the sticky top bar */
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 280px; min-height: 0; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility 0s linear .2s; }
   .sidebar-inner { height: 100%; }
-  .app.nav-open .sidebar { transform: none; box-shadow: 0 0 60px rgba(15, 22, 40, .4); }
+  .app.nav-open .sidebar { transform: none; visibility: visible; transition: transform .2s; box-shadow: 0 0 60px rgba(15, 22, 40, .4); }
   .app.nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(15, 22, 40, .45); z-index: 20; }
-  .topbar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 10; background: var(--cell); color: #fff; padding: 8px 12px; }
-  .topbar .brand { padding: 0; } .topbar .brand-mark { width: 28px; height: 28px; }
-  .content { padding: 18px 16px 40px; }
+  .topbar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 10; background: var(--cell); color: #fff; padding: 6px 10px; }
+  .topbar .brand { padding: 0; } .topbar .brand-mark { width: 30px; height: 30px; }
+  .content { padding: 16px 14px 48px; }
+  .page-head { margin-bottom: 18px; }
   .page-head h1 { font-size: 25px; }
+  .page-head .actions { width: 100%; }
+  .page-head .actions > * { flex: 1 1 auto; }
   .headline { font-size: 30px; }
-  .form-grid, .form-grid.three, .kv { grid-template-columns: 1fr; }
+  .form-grid, .form-grid.three, .kv { grid-template-columns: minmax(0, 1fr); }
+  .contact-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; border-bottom: 1px solid var(--hair); }
   .search { min-width: 0; flex: 1 1 100%; }
-  .login { grid-template-columns: 1fr; } .login-art { display: none; }
+  .toolbar > * { flex: 1 1 auto; }
+  .toolbar .grow { display: none; }
+  .login { grid-template-columns: minmax(0, 1fr); } .login-art { display: none; }
   .agenda li { grid-template-columns: 84px minmax(0, 1fr); }
-  .agenda li > :last-child { grid-column: 2; justify-self: start; }
-  .hbar { grid-template-columns: 96px minmax(0, 1fr) 78px; }
+  .agenda li > :last-child { grid-column: 1 / -1; width: 100%; }
+  .hbar { grid-template-columns: 104px minmax(0, 1fr) 70px; min-height: 44px; }
   .paper { padding: 8px; }
-  /* touch: 44px targets */
-  .btn, .btn-sm, input, select, .chip-toggle, .seg button, .icon-btn { min-height: 44px; }
-  .icon-btn { min-width: 44px; }
-  .composer .types button { height: 40px; }
-  .nav a { padding: 11px 10px; }
+  .form-foot { position: sticky; bottom: 0; background: var(--white); z-index: 5; }
+  .form-foot .btn { flex: 1; }
+
+  /* every tap target at least 44 x 44 px */
+  .btn, .btn-sm, input, select, .chip-toggle, .seg button, .icon-btn, .tabs button, .composer .types button { min-height: 44px; }
+  .icon-btn, .btn-sm { min-width: 44px; }
+  .back, .list li a, .kv a, .table a, .lane-picker button, .skip, .contact-link { display: inline-flex; align-items: center; min-height: 44px; }
+  /* tabs wrap onto a second line instead of scrolling sideways */
+  .tabs { flex-wrap: wrap; overflow: visible; gap: 6px; border-bottom: 0; }
+  .tabs button { border: 1px solid var(--busbar); border-radius: var(--r-sm); margin: 0; padding: 0 12px; background: var(--white); }
+  .tabs button.on { background: var(--cell); border-color: var(--cell); color: #fff; }
+  .tabs button.on .n { color: #c9d3e6; }
+  .nav a { padding: 12px 10px; }
+  .composer .types button { flex: 1 1 auto; justify-content: center; }
+  .seg { width: 100%; } .seg button { flex: 1; justify-content: center; }
+
+  /* tables become stacked cards: nothing is pushed off the side of the screen */
+  table.table.stack, .table.stack thead, .table.stack tbody, .table.stack tr, .table.stack td { display: block; width: 100%; }
+  .table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table.stack tr { padding: 12px 14px; border-bottom: 1px solid var(--busbar); }
+  .table.stack tbody tr:hover { background: none; }
+  .table.stack td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right; }
+  .table.stack td.r { text-align: right; }
+  .table.stack td[data-label]::before { content: attr(data-label); color: var(--ink-3); font-family: var(--font-ui); font-size: 14px; font-weight: 400; text-align: left; flex: none; }
+  .table.stack td.cell-main { display: block; text-align: left; padding-bottom: 6px; }
+  .table.stack td.cell-actions { justify-content: flex-start; gap: 8px; flex-wrap: wrap; padding-top: 8px; }
+  .table.stack td.cell-actions > * { flex: 1 1 auto; }
+  .table.stack td:empty { display: none; }
+  .table-wrap { overflow-x: visible; }
+  /* quotation items: qty and rate side by side */
+  .items-edit.stack td.cell-input { justify-content: space-between; }
+  .items-edit.stack .qty-input, .items-edit.stack .rate-input { width: 150px; }
+
+  /* board: pick a stage, see its leads full width */
+  .phone-only { display: inline; }
+  .savebar { display: flex; position: sticky; bottom: 0; z-index: 6; margin: 18px -14px -48px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--busbar); align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 -6px 20px rgba(15, 22, 40, .08); }
+  .savebar > div { display: grid; line-height: 1.15; }
+  .savebar b { font-family: var(--font-num); font-size: 22px; color: var(--cell); }
+  html { scroll-padding-bottom: 90px; }
+  /* stage progress wraps instead of hiding the current stage off-screen */
+  .stepper { flex-wrap: wrap; gap: 10px 16px; overflow: visible; }
+  .step-line { display: none; }
+  .lane-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .lane-picker button { border: 1px solid var(--busbar); background: var(--white); border-radius: var(--r-sm); padding: 0 12px; font: inherit; font-size: 14.5px; font-weight: 500; color: var(--ink-2); cursor: pointer; gap: 6px; }
+  .lane-picker button span { font-family: var(--font-num); color: var(--ink-3); }
+  .lane-picker button.on { background: var(--cell); border-color: var(--cell); color: #fff; }
+  .lane-picker button.on span { color: #c9d3e6; }
+  .board { display: block; border-top: 0; overflow: visible; }
+  .lane { display: none; border: 0; padding: 0; min-height: 0; }
+  .lane.on { display: block; }
+  .lane-head { display: none; }
+  .deal { padding: 12px 14px; }
+}
+@media (max-width: 400px) {
+  .agenda li { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; }
+  .hbar { grid-template-columns: 96px minmax(0, 1fr) 66px; gap: 8px; }
 }
 
 @page { size: A4; margin: 10mm; }
@@ -399,6 +478,7 @@ table.table { width: 100%; border-collapse: collapse; }
   .app { display: block; } .content { padding: 0; } .page { max-width: none; }
   .paper { background: none; padding: 0; border-radius: 0; }
   .sheet { box-shadow: none; width: auto; min-height: 0; padding: 0; margin: 0; }
+  .sheet-zoom { zoom: 1 !important; }
   .brand-mark, .sheet-head::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .items tr, .totals tr { break-inside: avoid; }
 }

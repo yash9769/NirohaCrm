@@ -45,11 +45,11 @@ export function CustomerDetail() {
     <>
       <PageHeader back={{ to: '/customers', label: 'All customers' }} title={title}
         sub={<><span>{c.type === 'company' ? 'Company or society' : 'Individual'}</span>{c.companyName && <span>Contact: {c.name}</span>}{c.city && <span>{c.city}</span>}</>}
-        actions={<><Link className="btn" to={`/customers/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
+        actions={<><a className="btn" href={`tel:${c.phone}`}><Icon name="phone" size={16} />Call</a><Link className="btn" to={`/customers/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
           <Link className="btn btn-primary" to={`/quotations/new?customerId=${id}`}><Icon name="quote" size={16} />Create quotation</Link></>} />
       <Alert>{err}</Alert>
-      <div className="cols">
-        <div className="stack">
+      <div className="detail-grid">
+          <div className="stack area-facts">
           <dl className="kv">
             <div><dt>Phone</dt><dd><a href={`tel:${c.phone}`}>{c.phone}</a></dd></div>
             <div><dt>Email</dt><dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : 'Not given'}</dd></div>
@@ -62,20 +62,10 @@ export function CustomerDetail() {
             <div className="section-head"><h2 id="cp-h">Contact persons</h2></div>
             <ul className="list">{c.contacts.map((p, i) => (
               <li key={i}><div className="person"><Avatar name={p.name} /><div><b>{p.name}</b>{p.designation && <div className="subtle">{p.designation}</div>}</div></div>
-                <div className="r muted">{p.phone && <div><a href={`tel:${p.phone}`}>{p.phone}</a></div>}{p.email && <div>{p.email}</div>}</div></li>))}</ul>
+                <div className="r muted">{p.phone && <div><a className="contact-link" href={`tel:${p.phone}`}>{p.phone}</a></div>}{p.email && <div>{p.email}</div>}</div></li>))}</ul>
           </section>}
-          <section className="section" aria-labelledby="ch-h">
-            <div className="section-head"><h2 id="ch-h">Communication history</h2><span className="sub">Newest first</span></div>
-            <form className="composer" onSubmit={log} aria-label="Log communication">
-              <div className="types" role="group" aria-label="Communication type">{LOGGABLE.map(([t, label, icon]) => (
-                <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}</div>
-              <textarea rows={2} placeholder="What was discussed?" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
-              <div className="row"><button className="btn btn-primary btn-sm">Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
-            </form>
-            <Timeline items={items} users={users} />
-          </section>
-        </div>
-        <aside className="panel sticky" aria-label="Linked records">
+          </div>
+          <aside className="panel sticky area-panel" aria-label="Linked records">
           <section>
             <h3>Quotations <Link className="btn btn-sm btn-ghost" to={`/quotations/new?customerId=${id}`}><Icon name="plus" size={14} />New</Link></h3>
             {quotes.length ? <ul className="list">{quotes.map((x) => (
@@ -93,6 +83,16 @@ export function CustomerDetail() {
             <p className="muted">Bills will be listed here once billing is switched on.</p>
           </section>
         </aside>
+          <section className="section area-activity" aria-labelledby="ch-h">
+            <div className="section-head"><h2 id="ch-h">Communication history</h2><span className="sub">Newest first</span></div>
+            <form className="composer" onSubmit={log} aria-label="Log communication">
+              <div className="types" role="group" aria-label="Communication type">{LOGGABLE.map(([t, label, icon]) => (
+                <button type="button" key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} aria-pressed={type === t}><Icon name={icon} size={14} />{label}</button>))}</div>
+              <textarea rows={2} placeholder="What was discussed?" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={5000} aria-label="Details" />
+              <div className="row"><button className="btn btn-primary btn-sm">Save {LOGGABLE.find(([t]) => t === type)?.[1].toLowerCase()}</button></div>
+            </form>
+            <Timeline items={items} users={users} />
+          </section>
       </div>
     </>
   );

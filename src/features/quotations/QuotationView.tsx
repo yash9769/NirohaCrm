@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { formatINR } from '../../domain/money';
@@ -19,6 +19,13 @@ export function QuotationView() {
   const [mode, setMode] = useState<PrintMode>('detailed');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const paper = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => { // shrink the A4 sheet to fit narrow screens so the whole quotation is readable without sideways scrolling
+    const el = paper.current; if (!el) return;
+    const fit = () => { const inner = el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft); setZoom(Math.min(1, inner / 794)); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, [q]);
   const load = useCallback(() => fetchQuotation(id).then(setQ).catch(() => { setErr('Could not load this quotation.'); setQ(null); }), [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -67,7 +74,7 @@ export function QuotationView() {
         {frozen && <div className="alert info"><Icon name="alert" size={17} /><div>Rates and totals are frozen. To change a price, create a revision.{q.statusNote ? ` Note: ${q.statusNote}` : ''}</div></div>}
         </div>
       </div>
-      <div className="paper"><PrintSheet q={q} company={company} mode={mode} /></div>
+      <div className="paper" ref={paper}><div style={{ zoom }} className="sheet-zoom"><PrintSheet q={q} company={company} mode={mode} /></div></div>
     </>
   );
 }

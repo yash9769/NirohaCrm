@@ -57,16 +57,16 @@ export function Users() {
       <PageHeader title="Users" sub="People who can sign in to the CRM. Deactivating someone blocks access immediately." />
       <Alert>{err}</Alert>
       <div className="cols">
-        <div className="card"><div className="table-wrap"><table className="table">
+        <div className="card"><div className="table-wrap"><table className="table stack">
           <thead><tr><th>Name</th><th>Role</th><th>Status</th><th className="r" /></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id}>
-              <td><div className="person"><Avatar name={r.displayName} /><div><div className="primary">{r.displayName}{r.id === user?.uid && <span className="subtle"> (you)</span>}</div><div className="secondary">{r.email}</div></div></div></td>
-              <td>{r.id === user?.uid ? <span className={`tag ${r.role}`}>{r.role === 'admin' ? 'Admin' : 'Staff'}</span>
+              <td className="cell-main"><div className="person"><Avatar name={r.displayName} /><div><div className="primary">{r.displayName}{r.id === user?.uid && <span className="subtle"> (you)</span>}</div><div className="secondary">{r.email}</div></div></div></td>
+              <td data-label="Role">{r.id === user?.uid ? <span className={`tag ${r.role}`}>{r.role === 'admin' ? 'Admin' : 'Staff'}</span>
                 : <select style={{ width: 110, height: 32 }} value={r.role} onChange={(e) => patch(r.id, { role: e.target.value as Role })} aria-label={`Role for ${r.displayName}`}>
                   <option value="staff">Staff</option><option value="admin">Admin</option></select>}</td>
-              <td><span className={`tag ${r.active ? 'active' : 'inactive'}`}>{r.active ? 'Active' : 'Deactivated'}</span></td>
-              <td className="r">{r.id !== user?.uid && <button className={`btn btn-sm${r.active ? ' btn-danger' : ''}`} onClick={() => patch(r.id, { active: !r.active })}>{r.active ? 'Deactivate' : 'Activate'}</button>}</td>
+              <td data-label="Status"><span className={`tag ${r.active ? 'active' : 'inactive'}`}>{r.active ? 'Active' : 'Deactivated'}</span></td>
+              <td className="r cell-actions">{r.id !== user?.uid && <button className={`btn btn-sm${r.active ? ' btn-danger' : ''}`} onClick={() => patch(r.id, { active: !r.active })}>{r.active ? 'Deactivate' : 'Activate'}</button>}</td>
             </tr>))}
           </tbody>
         </table></div></div>
