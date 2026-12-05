@@ -50,7 +50,7 @@ let stopServer = () => {};
       await page.fill('input[type=email]', email);
       await page.fill('input[type=password]', pw);
       await page.click('button:has-text("Sign in")');
-      await page.waitForSelector(`.me b:has-text("${name}")`);
+      await page.waitForSelector(`.me b:has-text("${name}")`, { state: 'attached' });
     };
 
     // login
@@ -130,10 +130,12 @@ let stopServer = () => {};
     await page.keyboard.press('Escape');
     await page.waitForSelector('.modal', { state: 'detached' });
 
-    // dashboard shows the won deal
-    await nav('Dashboard');
+    // dashboard shows the won deal (figures count up, so wait for the final value)
+    await page.goto(URL + '/');
     await page.waitForSelector('.headline-2:has-text("Won since 1 April: ₹3,50,000 from 1 system (5 kW)")');
-    await page.waitForSelector('.hbar:has-text("Won") .val:has-text("5")');
+    await page.waitForSelector('.stat:has-text("Revenue won this year") b:has-text("₹3,50,000")');
+    await page.waitForSelector('.legend li:has-text("Won") >> text=1');
+    await page.waitForSelector('.colchart .col.hot .tip');
 
     // settings + backup download
     await nav('Settings');
@@ -164,7 +166,7 @@ let stopServer = () => {};
     await page.waitForSelector('.words:has-text("Thirty Nine Thousand Two Hundred One")');
     // print stylesheet: app chrome hidden; optionally save PDFs for a visual check (E2E_PDF_DIR)
     await page.emulateMedia({ media: 'print' });
-    assert.equal(await page.locator('nav').isVisible(), false, 'nav hidden when printing');
+    for (const el of await page.locator('nav, .header').all()) assert.equal(await el.isVisible(), false, 'menus and header hidden when printing');
     for (const el of await page.locator('.no-print').all()) assert.equal(await el.isVisible(), false, 'controls hidden when printing');
     if (process.env.E2E_PDF_DIR) await page.pdf({ path: `${process.env.E2E_PDF_DIR}/quote-detailed.pdf`, format: 'A4' });
     await page.emulateMedia({ media: 'screen' });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fmtDate } from '../../firebase/data';
 import { STAGES, STAGE_LABEL, type Lead, type Stage } from '../../domain/types';
 import { Icon } from '../../components/Icon';
@@ -11,7 +11,9 @@ export function LeadList() {
   const [err, setErr] = useState('');
   const [view, setView] = useState<'board' | 'list'>(() => (localStorage.getItem('leadView') as 'board' | 'list') || 'board');
   const [stage, setStage] = useState<Stage | ''>('');
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  useEffect(() => { setQ(params.get('q') ?? ''); }, [params]);
   const [dueOnly, setDueOnly] = useState(false);
   const [laneOnPhone, setLaneOnPhone] = useState<Stage>('new_lead'); // phones show one stage at a time
 
