@@ -1,0 +1,414 @@
+rules_version = '2';
+
+// Niroha Solar CRM — Firestore security rules.
+// All access control lives here. Roles: 'admin' and 'staff' (users/{uid}.role).
+// A signed-in Auth user WITHOUT an active users/{uid} doc has no access at all.
+// Money is integer paise. See docs/data-model.md.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ───────────── helpers ─────────────
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    // Missing users doc => get() errors => rule is false => denied.
+    function isActive() {
+      return request.auth != null && userDoc().data.active == true;
+    }
+    function isAdmin() {
+      return isActive() && userDoc().data.role == 'admin';
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function uid() { return request.auth.uid; }
+
+    function nonEmpty(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function maxStr(v, max) { return v is string && v.size() <= max; }
+    function paise(v) { return v is int && v >= 0 && v <= 100000000000; }
+    function stages() {
+      return ['new_lead', 'contacted', 'site_visit', 'quotation_sent', 'negotiation', 'won', 'lost'];
+    }
+    // true when none of `keys` differ between old and new document
+    function unchanged(keys) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ───────────── users ─────────────
+    match /users/{userId} {
+      // Everyone active can read the directory (names for timelines / 'created by');
+      // a deactivated user can still read their own doc to see the 'no access' state.
+      allow read: if request.auth != null && (request.auth.uid == userId || isActive());
+      // Admin adds staff/admin docs. The very first admin is created in the
+      // Firebase console (console writes bypass rules).
+      allow create: if isAdmin()
+        && incoming().keys().hasOnly(['email', 'displayName', 'role', 'active', 'createdAt', 'createdBy'])
+        && incoming().keys().hasAll(['email', 'displayName', 'role', 'active', 'createdAt', 'createdBy'])
+        && nonEmpty(incoming().email, 200)
+        && nonEmpty(incoming().displayName, 120)
+        && incoming().role in ['admin', 'staff']
+        && incoming().active is bool
+        && incoming().createdAt == request.time
+        && incoming().createdBy == uid();
+      // Admin may edit anyone, but not change their OWN role/active (prevents
+      // locking the organisation out of its last admin).
+      allow update: if isAdmin()
+        && unchanged(['email', 'createdAt', 'createdBy'])
+        && incoming().keys().hasOnly(['email', 'displayName', 'role', 'active', 'createdAt', 'createdBy'])
+        && nonEmpty(incoming().displayName, 120)
+        && incoming().role in ['admin', 'staff']
+        && incoming().active is bool
+        && (request.auth.uid != userId || unchanged(['role', 'active']));
+      allow delete: if false;
+    }
+
+    // ───────────── leads ─────────────
+    match /leads/{leadId} {
+      allow read: if isActive();
+      allow create: if isActive() && leadCreateOk();
+      allow update: if isActive() && leadUpdateOk(leadId);
+      allow delete: if false; // archive instead
+
+      function leadShapeOk() {
+        return incoming().keys().hasOnly([
+            'name', 'nameLower', 'phone', 'email', 'customerType', 'companyName', 'address', 'city',
+            'pincode', 'source', 'systemSizeKw', 'monthlyBill', 'roofType', 'notes', 'stage',
+            'stageUpdatedAt', 'lastStageChangeId', 'assignedTo', 'nextFollowUpAt', 'nextFollowUpNote',
+            'customerId', 'lostReason', 'wonValue', 'wonAt', 'archived', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasAll(['name', 'nameLower', 'phone', 'customerType', 'stage', 'createdBy', 'createdAt', 'updatedAt'])
+          && nonEmpty(incoming().name, 120)
+          && nonEmpty(incoming().nameLower, 120)
+          && nonEmpty(incoming().phone, 20)
+          && incoming().customerType in ['individual', 'company']
+          && incoming().stage in stages()
+          && maxStr(incoming().get('notes', ''), 5000)
+          && incoming().updatedAt == request.time;
+      }
+      function leadCreateOk() {
+        return leadShapeOk()
+          && incoming().stage == 'new_lead'
+          && incoming().createdBy == uid()
+          && incoming().createdAt == request.time
+          && !incoming().keys().hasAny(['lastStageChangeId', 'wonValue', 'wonAt', 'lostReason']);
+      }
+      function leadUpdateOk(id) {
+        return leadShapeOk()
+          && unchanged(['createdBy', 'createdAt'])
+          && (incoming().stage == existing().stage
+                ? (incoming().get('lastStageChangeId', '') == existing().get('lastStageChangeId', '')
+                   && (isAdmin() || unchanged(['wonValue', 'wonAt', 'lostReason'])))
+                : (stageChangeLogged(id) && stageTargetOk()));
+      }
+      // A stage change must come with a matching stage_change interaction
+      // written in the same batch (lastStageChangeId points at it).
+      function stageChangeLogged(id) {
+        return incoming().get('lastStageChangeId', '') is string
+          && incoming().get('lastStageChangeId', '').size() > 0
+          && incoming().lastStageChangeId != existing().get('lastStageChangeId', '')
+          && stageEvent(incoming().lastStageChangeId, id);
+      }
+      function stageEvent(eventId, id) {
+        let ev = getAfter(/databases/$(database)/documents/interactions/$(eventId)).data;
+        return ev.type == 'stage_change'
+          && ev.leadId == id
+          && ev.fromStage == existing().stage
+          && ev.toStage == incoming().stage
+          && ev.createdBy == uid();
+      }
+      function stageTargetOk() {
+        return incoming().stage == 'lost'
+            ? nonEmpty(incoming().get('lostReason', ''), 500)
+            : (incoming().stage == 'won'
+                ? (paise(incoming().get('wonValue', -1)) && incoming().get('wonAt', null) == request.time)
+                : true);
+      }
+    }
+
+    // ───────────── interactions (append-only history) ─────────────
+    match /interactions/{interactionId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && incoming().keys().hasOnly([
+            'type', 'leadId', 'customerId', 'body', 'fromStage', 'toStage', 'quotationId', 'billId',
+            'visitAt', 'outcome', 'createdBy', 'createdAt'])
+        && incoming().keys().hasAll(['type', 'createdBy', 'createdAt'])
+        && incoming().type in ['call', 'whatsapp', 'email', 'meeting', 'site_visit', 'note', 'stage_change', 'document']
+        && (incoming().get('leadId', null) is string || incoming().get('customerId', null) is string)
+        && maxStr(incoming().get('body', ''), 5000)
+        && incoming().createdBy == uid()
+        && incoming().createdAt == request.time
+        && (incoming().type != 'stage_change'
+            || (incoming().get('fromStage', '') in stages()
+                && incoming().get('toStage', '') in stages()
+                && incoming().fromStage != incoming().toStage
+                && incoming().get('leadId', null) is string));
+      allow update, delete: if false;
+    }
+
+    // ───────────── customers ─────────────
+    match /customers/{customerId} {
+      allow read: if isActive();
+      allow create: if isActive() && customerShapeOk()
+        && incoming().createdBy == uid() && incoming().createdAt == request.time;
+      allow update: if isActive() && customerShapeOk() && unchanged(['createdBy', 'createdAt']);
+      allow delete: if false; // archive instead
+
+      function customerShapeOk() {
+        return incoming().keys().hasOnly([
+            'type', 'name', 'nameLower', 'companyName', 'phone', 'email', 'address', 'city', 'pincode',
+            'gstin', 'pan', 'contacts', 'notes', 'archived', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasAll(['type', 'name', 'nameLower', 'phone', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().type in ['individual', 'company']
+          && nonEmpty(incoming().name, 120)
+          && nonEmpty(incoming().nameLower, 120)
+          && nonEmpty(incoming().phone, 20)
+          && (incoming().type != 'company' || nonEmpty(incoming().get('companyName', ''), 200))
+          && (incoming().get('gstin', '') == ''
+              || incoming().gstin.matches('^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'))
+          && (incoming().get('pan', '') == '' || incoming().pan.matches('^[A-Z]{5}[0-9]{4}[A-Z]$'))
+          && incoming().get('contacts', []) is list
+          && incoming().get('contacts', []).size() <= 20
+          && incoming().updatedAt == request.time;
+      }
+    }
+
+    // ───────────── component pricing catalog ─────────────
+    match /components/{componentId} {
+      allow read: if isActive();
+      allow create: if isAdmin() && componentShapeOk()
+        && incoming().rev == 1
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/components/$(componentId)/rateHistory/1).data.rate == incoming().rate;
+      allow update: if isAdmin() && componentShapeOk()
+        && unchanged(['createdAt'])
+        && (incoming().rate == existing().rate
+              ? incoming().rev == existing().rev
+              : (incoming().rev == existing().rev + 1
+                 && getAfter(/databases/$(database)/documents/components/$(componentId)/rateHistory/$(string(incoming().rev))).data.rate == incoming().rate));
+      allow delete: if false; // deactivate instead; old quotations keep their own snapshot
+
+      function componentShapeOk() {
+        return incoming().keys().hasOnly([
+            'name', 'nameLower', 'category', 'unit', 'rate', 'hsn', 'gstRate', 'active', 'rev', 'notes',
+            'createdAt', 'updatedAt'])
+          && incoming().keys().hasAll(['name', 'nameLower', 'category', 'unit', 'rate', 'active', 'rev', 'createdAt', 'updatedAt'])
+          && nonEmpty(incoming().name, 200)
+          && nonEmpty(incoming().nameLower, 200)
+          && nonEmpty(incoming().category, 60)
+          && nonEmpty(incoming().unit, 30)
+          && paise(incoming().rate)
+          && incoming().active is bool
+          && incoming().rev is int
+          && maxStr(incoming().get('hsn', ''), 10)
+          && (incoming().get('gstRate', 0) is number && incoming().get('gstRate', 0) >= 0 && incoming().get('gstRate', 0) <= 40)
+          && incoming().updatedAt == request.time;
+      }
+
+      match /rateHistory/{rev} {
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && incoming().keys().hasOnly(['rate', 'rev', 'changedBy', 'changedAt'])
+          && incoming().keys().hasAll(['rate', 'rev', 'changedBy', 'changedAt'])
+          && paise(incoming().rate)
+          && incoming().rev is int
+          && rev == string(incoming().rev)
+          && incoming().changedBy == uid()
+          && incoming().changedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ───────────── formulas (immutable versions) ─────────────
+    match /formulas/{formulaId} {
+      allow read: if isActive();
+      allow create: if isAdmin()
+        && incoming().keys().hasOnly(['key', 'version', 'name', 'definition', 'note', 'createdBy', 'createdAt'])
+        && incoming().keys().hasAll(['key', 'version', 'name', 'definition', 'createdBy', 'createdAt'])
+        && nonEmpty(incoming().key, 60)
+        && incoming().version is int && incoming().version >= 1
+        && formulaId == incoming().key + '_v' + string(incoming().version)
+        && nonEmpty(incoming().name, 120)
+        && incoming().definition is map
+        && incoming().createdBy == uid()
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ───────────── counters (gapless numbering per financial year) ─────────────
+    match /counters/{counterId} {
+      allow read: if isActive();
+      allow create: if counterWriterOk(counterId)
+        && incoming().keys().hasOnly(['value']) && incoming().value == 1;
+      allow update: if counterWriterOk(counterId)
+        && incoming().keys().hasOnly(['value']) && incoming().value == existing().value + 1;
+      allow delete: if false;
+
+      function counterWriterOk(id) {
+        return id.matches('^(quotation|bill)-[0-9]{4}-[0-9]{2}$')
+          && (id.matches('^bill-.*') ? isAdmin() : isActive());
+      }
+    }
+
+    // ───────────── quotations ─────────────
+    match /quotations/{quotationId} {
+      allow read: if isActive();
+      allow create: if isActive() && quoteCreateOk();
+      allow update: if isActive() && quoteUpdateOk();
+      allow delete: if isAdmin() && existing().status == 'draft'; // drafts hold no number
+
+      function quoteShapeOk() {
+        return incoming().keys().hasOnly([
+            'number', 'seq', 'fy', 'status', 'statusNote', 'statusUpdatedAt', 'leadId', 'customerId',
+            'revisionOf', 'revision', 'customerSnapshot', 'formula', 'variables', 'lines', 'totals', 'gst',
+            'hasOverride', 'overrideReason', 'pricedAt', 'validUntil', 'notes', 'terms', 'createdBy',
+            'createdAt', 'updatedAt', 'issuedAt', 'issuedBy'])
+          && incoming().keys().hasAll([
+            'status', 'revision', 'customerSnapshot', 'formula', 'variables', 'lines', 'totals', 'gst',
+            'hasOverride', 'pricedAt', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().revision is int && incoming().revision >= 1
+          && incoming().customerSnapshot is map
+          && incoming().formula is map
+          && incoming().variables is map
+          && incoming().lines is list && incoming().lines.size() >= 1 && incoming().lines.size() <= 200
+          && incoming().gst is map && incoming().gst.enabled is bool && incoming().gst.mode in ['intra', 'inter']
+          && totalsOk(incoming().totals, incoming().gst)
+          && incoming().hasOverride is bool
+          && (incoming().hasOverride == false
+              || (isAdmin() && nonEmpty(incoming().get('overrideReason', ''), 500)))
+          && maxStr(incoming().get('notes', ''), 5000)
+          && incoming().updatedAt == request.time;
+      }
+      function totalsOk(t, g) {
+        return t is map
+          && t.keys().hasAll(['subtotal', 'discount', 'taxable', 'cgst', 'sgst', 'igst', 'roundOff', 'grandTotal'])
+          && paise(t.subtotal) && paise(t.discount) && paise(t.taxable)
+          && paise(t.cgst) && paise(t.sgst) && paise(t.igst)
+          && t.roundOff is int && t.roundOff >= -100 && t.roundOff <= 100
+          && paise(t.grandTotal)
+          && t.taxable == t.subtotal - t.discount
+          && t.grandTotal == t.taxable + t.cgst + t.sgst + t.igst + t.roundOff
+          && (g.enabled == true || (t.cgst == 0 && t.sgst == 0 && t.igst == 0))
+          && (g.mode == 'intra' ? t.igst == 0 : (t.cgst == 0 && t.sgst == 0));
+      }
+      function quoteCreateOk() {
+        return quoteShapeOk()
+          && incoming().status == 'draft'
+          && !incoming().keys().hasAny(['number', 'seq', 'fy', 'issuedAt', 'issuedBy', 'statusNote', 'statusUpdatedAt'])
+          && incoming().createdBy == uid()
+          && incoming().createdAt == request.time;
+      }
+      function quoteUpdateOk() {
+        return existing().status == 'draft'
+          ? (incoming().status == 'draft' ? draftEditOk() : issueOk())
+          : statusMoveOk();
+      }
+      // Draft edits: owner or admin; override drafts are admin-only.
+      function draftEditOk() {
+        return quoteShapeOk()
+          && !incoming().keys().hasAny(['number', 'seq', 'fy', 'issuedAt', 'issuedBy', 'statusNote', 'statusUpdatedAt'])
+          && unchanged(['createdBy', 'createdAt'])
+          && (existing().createdBy == uid() || isAdmin())
+          && (existing().hasOverride == false || isAdmin());
+      }
+      // Issue = freeze. Nothing but numbering + status may change in this step.
+      function issueOk() {
+        return incoming().status == 'issued'
+          && changedOnly(['status', 'number', 'seq', 'fy', 'issuedAt', 'issuedBy', 'updatedAt'])
+          && incoming().keys().hasAll(['number', 'seq', 'fy', 'issuedAt', 'issuedBy'])
+          && incoming().seq is int && incoming().seq >= 1
+          && incoming().fy.matches('^[0-9]{4}-[0-9]{2}$')
+          && incoming().number.matches('^QT/' + incoming().fy + '/[0-9]{4,}$')
+          && incoming().issuedAt == request.time
+          && incoming().issuedBy == uid()
+          && incoming().updatedAt == request.time
+          && (existing().createdBy == uid() || isAdmin())
+          && (existing().hasOverride == false || isAdmin())
+          && counterOk('quotation', incoming().fy, incoming().seq);
+      }
+      // After issue the document is frozen except status bookkeeping.
+      function statusMoveOk() {
+        return changedOnly(['status', 'statusNote', 'statusUpdatedAt', 'updatedAt'])
+          && incoming().statusUpdatedAt == request.time
+          && incoming().updatedAt == request.time
+          && maxStr(incoming().get('statusNote', ''), 500)
+          && ((existing().status == 'issued' && incoming().status in ['accepted', 'rejected', 'cancelled'])
+              || (existing().status == 'accepted' && incoming().status == 'cancelled'))
+          && (incoming().status != 'cancelled' || isAdmin());
+      }
+    }
+
+    // Shared by quotations and bills: counter must move n-1 -> n in the same batch.
+    function counterOk(prefix, fy, seq) {
+      return getAfter(/databases/$(database)/documents/counters/$(prefix + '-' + fy)).data.value == seq
+        && (seq == 1
+              ? !exists(/databases/$(database)/documents/counters/$(prefix + '-' + fy))
+              : get(/databases/$(database)/documents/counters/$(prefix + '-' + fy)).data.value == seq - 1);
+    }
+
+    // ───────────── bills (admin creates; immutable content) ─────────────
+    match /bills/{billId} {
+      allow read: if isActive();
+      allow create: if isAdmin() && billCreateOk();
+      allow update: if isAdmin() && billUpdateOk();
+      allow delete: if false; // cancel instead
+
+      function billCreateOk() {
+        return incoming().keys().hasOnly([
+            'number', 'seq', 'fy', 'status', 'quotationId', 'quotationNumber', 'leadId', 'customerId',
+            'customerSnapshot', 'variables', 'lines', 'totals', 'gst', 'billDate', 'dueDate', 'notes',
+            'terms', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasAll([
+            'number', 'seq', 'fy', 'status', 'quotationId', 'quotationNumber', 'customerSnapshot',
+            'lines', 'totals', 'gst', 'billDate', 'createdBy', 'createdAt', 'updatedAt'])
+          && incoming().status == 'issued'
+          && incoming().seq is int && incoming().seq >= 1
+          && incoming().fy.matches('^[0-9]{4}-[0-9]{2}$')
+          && incoming().number.matches('^BL/' + incoming().fy + '/[0-9]{4,}$')
+          && incoming().customerSnapshot is map
+          && incoming().lines is list && incoming().lines.size() >= 1 && incoming().lines.size() <= 200
+          && incoming().gst is map && incoming().gst.enabled is bool && incoming().gst.mode in ['intra', 'inter']
+          && billTotalsOk(incoming().totals, incoming().gst)
+          && incoming().createdBy == uid()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && counterOk('bill', incoming().fy, incoming().seq)
+          // may only bill an issued/accepted quotation, never for more than its total
+          && get(/databases/$(database)/documents/quotations/$(incoming().quotationId)).data.status in ['issued', 'accepted']
+          && incoming().totals.grandTotal <= get(/databases/$(database)/documents/quotations/$(incoming().quotationId)).data.totals.grandTotal;
+      }
+      function billTotalsOk(t, g) {
+        return t is map
+          && t.keys().hasAll(['subtotal', 'discount', 'taxable', 'cgst', 'sgst', 'igst', 'roundOff', 'grandTotal'])
+          && paise(t.subtotal) && paise(t.discount) && paise(t.taxable)
+          && paise(t.cgst) && paise(t.sgst) && paise(t.igst)
+          && t.roundOff is int && t.roundOff >= -100 && t.roundOff <= 100
+          && paise(t.grandTotal) && t.grandTotal > 0
+          && t.taxable == t.subtotal - t.discount
+          && t.grandTotal == t.taxable + t.cgst + t.sgst + t.igst + t.roundOff
+          && (g.enabled == true || (t.cgst == 0 && t.sgst == 0 && t.igst == 0))
+          && (g.mode == 'intra' ? t.igst == 0 : (t.cgst == 0 && t.sgst == 0));
+      }
+      function billUpdateOk() {
+        return changedOnly(['status', 'paymentNote', 'paidAt', 'statusNote', 'statusUpdatedAt', 'updatedAt'])
+          && incoming().statusUpdatedAt == request.time
+          && incoming().updatedAt == request.time
+          && maxStr(incoming().get('paymentNote', ''), 500)
+          && maxStr(incoming().get('statusNote', ''), 500)
+          && ((existing().status == 'issued' && incoming().status in ['paid', 'cancelled'])
+              || (existing().status == 'paid' && incoming().status in ['issued', 'cancelled']));
+      }
+    }
+
+    // ───────────── settings ─────────────
+    match /settings/{settingId} {
+      allow read: if isActive();
+      allow create, update: if isAdmin() && settingId in ['company', 'app'];
+      allow delete: if false;
+    }
+
+    // Everything else: denied by default.
+  }
+}

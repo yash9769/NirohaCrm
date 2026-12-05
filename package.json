@@ -1,0 +1,38 @@
+{
+  "name": "niroha-crm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Niroha Solar CRM, Quotation and Billing (Firebase Spark, static web app)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project niroha-crm-test \"vitest run --config vitest.rules.config.ts\"",
+    "emulators": "firebase emulators:start --only firestore --project niroha-crm-test",
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "typecheck": "tsc -p .",
+    "preview": "vite preview",
+    "test:e2e": "VITE_USE_EMULATOR=true VITE_FIREBASE_API_KEY=fake VITE_FIREBASE_AUTH_DOMAIN=localhost VITE_FIREBASE_PROJECT_ID=niroha-crm-test VITE_FIREBASE_APP_ID=1:1:web:1 vite build && firebase emulators:exec --only firestore,auth --project niroha-crm-test \"node tests/e2e/smoke.cjs\"",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "test:layout": "VITE_USE_EMULATOR=true VITE_FIREBASE_API_KEY=fake VITE_FIREBASE_AUTH_DOMAIN=localhost VITE_FIREBASE_PROJECT_ID=niroha-crm-test VITE_FIREBASE_APP_ID=1:1:web:1 vite build && firebase emulators:exec --only firestore,auth --project niroha-crm-test \"node tests/e2e/layout.cjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.38.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/mukta": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
+  }
+}
