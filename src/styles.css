@@ -37,7 +37,37 @@ p { margin: 0; }
 .skip { position: absolute; left: 12px; top: -80px; z-index: 100; background: var(--marigold); color: var(--cell); padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 6px; font-weight: 600; }
 .skip:focus { top: 12px; }
 main:focus { outline: none; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ───────── Motion: components fade in, charts pop. Switched off for "reduce motion" and for print. ───────── */
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop-y { 0% { transform: scaleY(0); } 70% { transform: scaleY(1.07); } 100% { transform: scaleY(1); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.page-anim > * { animation: fade-up .45s cubic-bezier(.22, .8, .3, 1) both; }
+.page-anim > :nth-child(2) { animation-delay: .05s; } .page-anim > :nth-child(3) { animation-delay: .1s; }
+.page-anim > :nth-child(4) { animation-delay: .15s; } .page-anim > :nth-child(5) { animation-delay: .2s; }
+.page-anim > :nth-child(n+6) { animation-delay: .25s; }
+.cols-2 > .section, .detail-grid > *, .cols > * { animation: fade-up .5s cubic-bezier(.22, .8, .3, 1) both; }
+.cols-2 > .section:nth-child(2), .detail-grid > :nth-child(2) { animation-delay: .08s; }
+.cols-2 > .section:nth-child(3), .detail-grid > :nth-child(3) { animation-delay: .16s; }
+.cols-2 > .section:nth-child(4) { animation-delay: .24s; }
+.hbar .fill { transform-origin: left center; animation: grow-x .75s cubic-bezier(.2, .9, .3, 1.1) both; }
+.cols-chart .bar { transform-origin: bottom center; animation: pop-y .7s cubic-bezier(.2, .9, .3, 1.2) both; }
+.cols-chart .cap { animation: fade-in .4s ease .7s both; }
+.deal, .agenda li, .timeline li, .list li { animation: fade-up .4s cubic-bezier(.22, .8, .3, 1) both; }
+.lane .deal:nth-of-type(2), .agenda li:nth-child(2), .timeline li:nth-child(2) { animation-delay: .05s; }
+.lane .deal:nth-of-type(3), .agenda li:nth-child(3), .timeline li:nth-child(3) { animation-delay: .1s; }
+.lane .deal:nth-of-type(n+4), .agenda li:nth-child(n+4), .timeline li:nth-child(n+4) { animation-delay: .15s; }
+.table tbody tr { animation: fade-in .35s ease both; }
+.table tbody tr:nth-child(2) { animation-delay: .03s; } .table tbody tr:nth-child(3) { animation-delay: .06s; }
+.table tbody tr:nth-child(4) { animation-delay: .09s; } .table tbody tr:nth-child(n+5) { animation-delay: .12s; }
+.modal-back { animation: fade-in .2s ease both; }
+.modal { animation: fade-up .28s cubic-bezier(.22, .8, .3, 1) both; }
+.btn, .deal, .seg button, .tabs button, .chip-toggle, .nav a { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; }
+.deal:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(27, 42, 74, .1); }
+.btn:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media print { * { animation: none !important; transition: none !important; } }
 
 /* ───────── Shell: the rail is a solar panel ───────── */
 .app { display: grid; grid-template-columns: var(--rail-w) 1fr; min-height: 100vh; }

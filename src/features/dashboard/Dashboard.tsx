@@ -34,6 +34,7 @@ export function Dashboard() {
   const { profile } = useAuth();
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
+  const [run, setRun] = useState(0); // bumping this reloads the data and replays every animation
   useEffect(() => {
     (async () => {
       const now = new Date();
@@ -55,10 +56,11 @@ export function Dashboard() {
         due: dueSnap.docs.map((x) => ({ id: x.id, ...x.data() }) as Lead).filter((l) => l.stage !== 'won' && l.stage !== 'lost'),
       });
     })().catch(() => setErr('The dashboard could not load. Check your connection and refresh the page.'));
-  }, []);
+  }, [run]);
 
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   const actions = <div className="actions" style={{ display: 'flex', gap: 8 }}>
+    <button className="btn btn-ghost" onClick={() => { setD(null); setRun((n) => n + 1); }} title="Reload the figures and replay the charts"><Icon name="refresh" size={16} />Refresh</button>
     <Link className="btn" to="/quotations/new"><Icon name="quote" size={16} />New quotation</Link>
     <Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link></div>;
   usePageTitle('Dashboard');
@@ -122,7 +124,7 @@ export function Dashboard() {
             {STAGES.map((s) => (
               <Link to="/leads" className="hbar" key={s} title={`${STAGE_LABEL[s]}: ${kwFmt(d.stage[s].kw)} across ${d.stage[s].n} lead${d.stage[s].n === 1 ? '' : 's'}`}>
                 <span className="name">{STAGE_LABEL[s]}</span>
-                <span className="track"><span className="fill" style={{ width: `${(d.stage[s].kw / kwMax) * 100}%`, display: d.stage[s].kw ? 'block' : 'none' }} /></span>
+                <span className="track"><span className="fill" style={{ width: `${(d.stage[s].kw / kwMax) * 100}%`, display: d.stage[s].kw ? 'block' : 'none', animationDelay: `${STAGES.indexOf(s) * 70 + 250}ms` }} /></span>
                 <span className="val">{kwFmt(d.stage[s].kw)}<small>{d.stage[s].n} lead{d.stage[s].n === 1 ? '' : 's'}</small></span>
               </Link>))}
           </div>
@@ -137,7 +139,7 @@ export function Dashboard() {
             {d.quotes.map(([m, n]) => (
               <div className="col-b" key={m} title={`${monthName(m)} ${m.slice(0, 4)}: ${n} quotation${n === 1 ? '' : 's'} issued`}>
                 <span className="cap">{n}</span>
-                <span className="bar" style={{ height: n ? `${(n / qMax) * 130}px` : '0px' }} />
+                <span className="bar" style={{ height: n ? `${(n / qMax) * 130}px` : '0px', animationDelay: `${d.quotes.findIndex(([k]) => k === m) * 80 + 350}ms` }} />
               </div>))}
           </div>
           <div className="cols-x" aria-hidden="true">{d.quotes.map(([m]) => <span key={m}>{monthName(m)}</span>)}</div>

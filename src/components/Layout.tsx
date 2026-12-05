@@ -43,7 +43,7 @@ export function Layout() {
           <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out"><Icon name="logout" size={18} /></button>
         </div>
       </div></aside>
-      <main className="content" id="main" tabIndex={-1}><div className="page"><Outlet /></div></main>
+      <main className="content" id="main" tabIndex={-1}><div className="page"><div className="page-anim" key={loc.pathname}><Outlet /></div></div></main>
     </div>
   );
 }

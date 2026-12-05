@@ -152,7 +152,7 @@ let failed = false;
         quoteUrl = page.url().replace(URL, '');
       }
       for (const [pname, path, wait, scope, prep] of PAGES) {
-        await page.goto(URL + (path ?? quoteUrl)); await page.waitForSelector(wait); await page.waitForTimeout(500);
+        await page.goto(URL + (path ?? quoteUrl)); await page.waitForSelector(wait); await page.waitForTimeout(1100);
         if (prep && (await prep(page, isPhone)) === 'skip') continue;
         if (pname === 'quotation builder') for (const id of ['comp-panel', 'comp-inverter']) {
           await page.selectOption('select:has(option:has-text("Add component"))', id);
