@@ -11,6 +11,7 @@ import { fetchQuotationsFor } from '../quotations/api';
 import { addInteraction, assignLead, changeStage, fetchInteractions, fetchLead, setFollowUp, setLeadArchived } from './api';
 import { Timeline } from './Timeline';
 import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/Confirm';
 
 const PATH: Stage[] = ['new_lead', 'contacted', 'site_visit', 'quotation_sent', 'negotiation', 'won'];
 const LOGGABLE: [InteractionType, string, IconName][] = [
@@ -66,6 +67,7 @@ export function LeadDetail() {
   useEffect(() => { if (lead) setTo(nextStage(lead.stage)); }, [lead?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toast = useToast();
+  const ask = useConfirm();
   async function run(fn: () => Promise<void>, done?: string) {
     setErr(''); setBusy(true);
     try { await fn(); await load(); if (done) toast(done); } catch { setErr('Action failed. You may not have permission, or a field is invalid.'); toast('That didn\u2019t save. Check the fields and try again.', 'error'); }
@@ -98,7 +100,7 @@ export function LeadDetail() {
             : <button className="btn" disabled={busy} onClick={() => run(async () => { await convertLead(lead, user!.uid); }, 'Customer created from this lead')}><Icon name="customers" size={16} />Convert to customer</button>}
           <Link className="btn" to={`/leads/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
           {admin && <button className={`btn${lead.archived ? '' : ' btn-danger'}`} disabled={busy}
-            onClick={() => (lead.archived || confirm('Archive this lead? It disappears from the lists and the dashboard. Its history is kept and you can restore it.')) && run(() => setLeadArchived(id, !lead.archived), lead.archived ? 'Lead restored' : 'Lead archived')}>
+            onClick={async () => { if (lead.archived || await ask({ title: 'Archive this lead?', text: 'It disappears from the lists and the dashboard. Its history is kept and you can restore it any time.', confirmLabel: 'Archive lead', danger: true })) run(() => setLeadArchived(id, !lead.archived), lead.archived ? 'Lead restored' : 'Lead archived'); }}>
             <Icon name="box" size={16} />{lead.archived ? 'Restore' : 'Archive'}</button>}
           <Link className="btn btn-primary" to={`/quotations/new?leadId=${id}`}><Icon name="quote" size={16} />Create quotation</Link>
         </>} />
@@ -145,6 +147,10 @@ export function LeadDetail() {
                 {lead.nextFollowUpNote && <p style={{ marginTop: 4 }}>{lead.nextFollowUpNote}</p>}</div>
               : <p className="muted" style={{ marginBottom: 12 }}>None scheduled.</p>}
             <form onSubmit={doFollow} style={{ display: 'grid', gap: 10 }} aria-label="Follow-up">
+              <div className="quick" role="group" aria-label="Quick dates">
+                {([['Tomorrow', 1], ['In 3 days', 3], ['Next week', 7]] as const).map(([label, days]) => (
+                  <button type="button" key={label} className="deal-act" onClick={() => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); setFu(toLocalInput(d)); }}>{label}</button>))}
+              </div>
               <input type="datetime-local" value={fu} onChange={(e) => setFu(e.target.value)} aria-label="Follow-up date and time" />
               <input placeholder="What to follow up on" value={fuNote} onChange={(e) => setFuNote(e.target.value)} aria-label="Follow-up note" />
               <button className="btn" disabled={busy || (!fu && !lead.nextFollowUpAt)}>{fu ? 'Schedule follow-up' : 'Clear follow-up'}</button>

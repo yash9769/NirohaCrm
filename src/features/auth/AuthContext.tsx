@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } fr
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../firebase/init';
 import type { UserProfile } from '../../domain/types';
+import { resetUsersCache } from '../../firebase/data';
 
 interface AuthState {
   loading: boolean;
@@ -20,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => onAuthStateChanged(auth, async (u) => {
+    resetUsersCache(); // a different person may be signing in: never reuse the previous directory
     setUser(u);
     if (!u) { setProfile(null); setLoading(false); return; }
     try {

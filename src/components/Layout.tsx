@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
 import { Icon, SunMark, type IconName } from './Icon';
 import { Avatar } from './ui';
+import { AccountDialog } from '../features/auth/AccountDialog';
 
 const MAIN: [string, string, IconName][] = [
   ['/', 'Dashboard', 'dashboard'], ['/leads', 'Leads', 'leads'], ['/customers', 'Customers', 'customers'],
@@ -14,6 +15,17 @@ export function Layout() {
   const admin = profile?.role === 'admin';
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [account, setAccount] = useState(false);
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => { // keyboard shortcut: press / anywhere to jump to the search box
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || t?.closest('input, textarea, select, [contenteditable=true]')) return;
+      e.preventDefault(); searchBox.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const loc = useLocation();
   const nav = useNavigate();
   useEffect(() => setOpen(false), [loc.pathname]);
@@ -24,7 +36,7 @@ export function Layout() {
   const focused = /\/(new|edit)$/.test(loc.pathname);
   function search(e: FormEvent) {
     e.preventDefault();
-    nav(`/leads?q=${encodeURIComponent(q.trim())}`);
+    nav(`/search?q=${encodeURIComponent(q.trim())}`);
   }
   return (
     <div className={`app${open ? ' nav-open' : ''}`}>
@@ -41,9 +53,9 @@ export function Layout() {
             </nav>
             <div className="rail-spacer" />
             <div className="me">
-              <div className="who"><b>{profile?.displayName}</b><span>{profile?.role}</span></div>
+              <button className="who who-btn" onClick={() => setAccount(true)} aria-label="Your account and password"><b>{profile?.displayName}</b><span>{profile?.role}</span></button>
               <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out"><Icon name="logout" size={20} /></button>
-              <Avatar name={profile?.displayName ?? ''} />
+              <button className="avatar-btn" onClick={() => setAccount(true)} aria-label="Your account and password" title="Your account"><Avatar name={profile?.displayName ?? ''} /></button>
             </div>
           </div>
         </div>
@@ -53,7 +65,7 @@ export function Layout() {
           <div className="brand"><span className="brand-mark"><SunMark size={24} /></span></div>
           <form className="header-search" onSubmit={search} role="search">
             <div className="search-pill">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads…" aria-label="Search leads by name, phone or company" />
+              <input ref={searchBox} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything…" aria-label="Search leads, customers and quotations (press / to jump here)" />
               <button aria-label="Search"><Icon name="search" size={18} /></button>
             </div>
           </form>
@@ -61,6 +73,7 @@ export function Layout() {
         </header>
         <main className="content" id="main" tabIndex={-1}><div className="page"><div className="page-anim" key={loc.pathname}><Outlet /></div></div></main>
       </div>
+      {account && <AccountDialog onClose={() => setAccount(false)} />}
       <nav className={`bottomnav no-print${focused ? ' hidden' : ''}`} aria-label="Quick">
         {MAIN.slice(0, 4).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} size={22} /><span className="nav-label">{label}</span></NavLink>))}

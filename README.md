@@ -1,5 +1,7 @@
 # Niroha Solar CRM, Quotation and Billing
 
+User manual for the team: `docs/user-manual.md`.
+
 Static React + TypeScript (Vite) app on Firebase Spark (Hosting, Firestore, Auth). See `CLAUDE.md` for the brief and decisions, `docs/` for design.
 
 ## Commands

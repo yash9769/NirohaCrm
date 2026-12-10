@@ -19,6 +19,8 @@ export function loadUsers(): Promise<UserMap> {
   });
   return usersCache;
 }
+/** Forget the cached directory (after sign-in/out, or when an admin adds or changes a user). */
+export function resetUsersCache() { usersCache = null; }
 export function useUsers(): UserMap {
   const [m, setM] = useState<UserMap>({});
   useEffect(() => { loadUsers().then(setM).catch(() => undefined); }, []);

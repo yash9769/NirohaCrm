@@ -158,7 +158,7 @@ let stopServer = () => {};
     await page.click('button:has-text("Save draft")');
     await page.waitForSelector('h1:has-text("Draft quotation")');
     await page.waitForSelector('.watermark');
-    await page.click('button:has-text("Issue quotation")');
+    await page.click('button:has-text("Issue quotation")'); await page.click('.modal button[data-confirm]');
     await page.waitForSelector('h1:has-text("QT/")');
     assert.match(await page.innerText('.page-head h1'), /QT\/\d{4}-\d{2}\/0001/);
     await page.waitForSelector('.items td:has-text("₹17,500.50")');       // detailed shows rate
@@ -196,6 +196,35 @@ let stopServer = () => {};
     await page.waitForSelector('h1:has-text("Draft quotation")');
     await page.waitForSelector('text=revision 2');
 
+    // board: drag a card to another column, Move dialog for Lost, archive + restore (admin)
+    await nav('Leads');
+    await page.click('.page-head a:has-text("New lead")');
+    await page.fill('label:has-text("Contact name") input', 'Drag Test');
+    await page.fill('label:has-text("Phone") input', '9811111111');
+    await page.click('button:has-text("Save lead")');
+    await page.waitForSelector('h1:has-text("Drag Test")');
+    await nav('Leads');
+    await page.waitForSelector('.lane:has(.lane-head:has-text("New Lead")) .deal:has-text("Drag Test")');
+    await page.dragAndDrop('.deal:has-text("Drag Test")', '.lane:has(.lane-head:has-text("Contacted"))');
+    await page.waitForSelector('.toast:has-text("Drag Test moved to Contacted")');
+    await page.waitForSelector('.lane:has(.lane-head:has-text("Contacted")) .deal:has-text("Drag Test")');
+    await page.click('.deal:has-text("Drag Test") button:has-text("Move")');
+    await page.selectOption('.modal select', 'lost');
+    await page.fill('.modal label:has-text("Why was it lost") input', 'Went elsewhere');
+    await page.click('.modal button:has-text("Move to Lost")');
+    await page.waitForSelector('.lane:has(.lane-head:has-text("Lost")) .deal:has-text("Drag Test")');
+    await page.click('.deal:has-text("Drag Test") .deal-main');
+    await page.click('button:has-text("Archive")'); await page.click('.modal button[data-confirm]');
+    await page.waitForSelector('.toast:has-text("Lead archived")');
+    await nav('Leads');
+    await page.waitForSelector('.deal:has-text("Ramesh Patil")');
+    assert.equal(await page.locator('.deal:has-text("Drag Test")').count(), 0, 'archived lead is hidden from the board');
+    await page.click('button.chip-toggle:has-text("Archived")');
+    await page.waitForSelector('.deal:has-text("Drag Test") .tag:has-text("Archived")');
+    await page.click('.deal:has-text("Drag Test") .deal-main');
+    await page.click('button:has-text("Restore")');
+    await page.waitForSelector('.toast:has-text("Lead restored")');
+
     // user management: add staff, then confirm staff is blocked from the admin screens
     await nav('Users');
     await page.fill('label:has-text("Full name") input', 'Sanjay Staff');
@@ -218,7 +247,7 @@ let stopServer = () => {};
     assert.equal(await page.locator('tbody tr input >> nth=1').isDisabled(), true, 'staff cannot edit rates');
     await page.click('button:has-text("Save draft")');
     await page.waitForSelector('h1:has-text("Draft quotation")');
-    await page.click('button:has-text("Issue quotation")');
+    await page.click('button:has-text("Issue quotation")'); await page.click('.modal button[data-confirm]');
     await page.waitForSelector('h1:has-text("QT/")');
     assert.match(await page.innerText('.page-head h1'), /0002/);   // gapless numbering continues
     // staff: duplicate phone warning, then a quotation issued from that lead moves it to Quotation Sent
@@ -235,7 +264,7 @@ let stopServer = () => {};
     await page.click('button:has-text("Add")');
     await page.click('button:has-text("Save draft")');
     await page.waitForSelector('h1:has-text("Draft quotation")');
-    await page.click('button:has-text("Issue quotation")');
+    await page.click('button:has-text("Issue quotation")'); await page.click('.modal button[data-confirm]');
     await page.waitForSelector('h1:has-text("QT/")');
     await page.waitForSelector('.toast:has-text("issued")');
     assert.match(await page.getAttribute('a:has-text("Send on WhatsApp")', 'href'), /^https:\/\/wa\.me\/919820000000\?text=/);
@@ -247,6 +276,39 @@ let stopServer = () => {};
     await page.waitForSelector('text=only an admin can edit or issue it');
     assert.equal(await page.locator('button:has-text("Issue quotation")').count(), 0, 'override draft is admin-only to issue');
     assert.equal(await page.locator('.page a:has-text("Edit")').count(), 0, 'staff cannot edit the admin draft');
+
+    // staff: assigned to me by default, My leads filter, header search, CSV export, change own password
+    await nav('Leads');
+    await page.click('.deal:has-text("Kiran More") .deal-main');
+    await page.waitForSelector('select[aria-label="Assigned to"] option:has-text("Sanjay Staff")', { state: 'attached' });
+    assert.match(await page.locator('select[aria-label="Assigned to"]').evaluate((el) => el.selectedOptions[0].textContent), /Sanjay Staff \(you\)/);
+    await nav('Leads');
+    await page.click('button.chip-toggle:has-text("My leads")');
+    await page.waitForSelector('.deal:has-text("Kiran More")');
+    assert.equal(await page.locator('.deal:has-text("Ramesh Patil")').count(), 0, 'My leads hides other people\'s leads');
+    await page.click('button.chip-toggle:has-text("My leads")');
+    await page.fill('.header input[role], .header-search input', 'ram');
+    await page.press('.header-search input', 'Enter');
+    await page.waitForSelector('h2:has-text("Leads") >> xpath=..');
+    await page.waitForSelector('.rows a:has-text("Ramesh Patil")');
+    await page.fill('.header-search input', 'QT/');
+    await page.press('.header-search input', 'Enter');
+    await page.waitForSelector('#sr-q');
+    await nav('Leads');
+    const [csv] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export CSV")')]);
+    assert.match(csv.suggestedFilename(), /^niroha-leads-\d{4}-\d{2}-\d{2}\.csv$/);
+    const text = require('node:fs').readFileSync(await csv.path(), 'utf8');
+    assert.ok(text.startsWith('\uFEFFName,Phone,Email'), 'CSV has header + BOM for Excel');
+    assert.ok(text.includes('Kiran More') && text.includes('Ramesh Patil'), 'CSV has the leads');
+    // change own password, then sign in with it
+    await page.click('.avatar-btn');
+    await page.fill('.modal label:has-text("Current password") input', 'staffpass1');
+    await page.fill('.modal label:has-text("New password") input >> nth=0', 'newstaffpass2');
+    await page.fill('.modal label:has-text("New password again") input', 'newstaffpass2');
+    await page.click('.modal button:has-text("Change password")');
+    await page.waitForSelector('.toast:has-text("Password changed")');
+    await page.click('button[aria-label="Sign out"]');
+    await login('staff@niroha.test', 'newstaffpass2', 'Sanjay Staff');
 
     assert.deepEqual(errors, [], 'no uncaught page errors');
     await browser.close();

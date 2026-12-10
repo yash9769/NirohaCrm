@@ -128,6 +128,10 @@ let failed = false;
       ['catalog edit dialog', '/catalog', 'h1', '.modal', async (pg) => { await pg.click('button:has-text("New component")'); await pg.waitForSelector('.modal'); }],
       ['rate history dialog', '/catalog', 'h1', '.modal', async (pg) => { await pg.click('td button:has-text("History")'); await pg.waitForSelector('.modal td'); }],
       ['custom item dialog', '/quotations/new?customerId=cust-sunita', 'button:has-text("Save draft")', '.modal', async (pg) => { await pg.click('button:has-text("Custom item")'); await pg.waitForSelector('.modal'); }],
+      ['confirm dialog', '/leads/lead-shah', '.timeline', '.modal', async (pg) => { await pg.click('button:has-text("Archive")'); await pg.waitForSelector('.modal'); }],
+      ['search results', '/search?q=ra', 'h1'],
+      ['move-stage dialog', '/leads', '.lane', '.modal', async (pg, phone) => { if (phone) await pg.click('.lane-picker button:has-text("Negotiation")'); await pg.click('.deal button:has-text("Move") >> visible=true'); await pg.waitForSelector('.modal'); }],
+      ['account dialog', '/', '.headline', '.modal', async (pg, phone) => { if (phone) { await pg.click('button[aria-label="Open menu"]'); await pg.click('.who-btn'); } else await pg.click('.avatar-btn'); await pg.waitForSelector('.modal'); }],
       ['phone menu open', '/', '.headline', '.sidebar', async (pg, phone) => { if (!phone) return 'skip'; await pg.click('button[aria-label="Open menu"]'); await pg.waitForTimeout(400); }],
     ];
     const report = [];
@@ -149,7 +153,7 @@ let failed = false;
         await page.goto(URL + '/quotations/new?customerId=cust-sunita'); await page.waitForSelector('button:has-text("Save draft")');
         for (const id of ['comp-panel', 'comp-inverter', 'comp-structure']) { await page.selectOption('select:has(option:has-text("Add component"))', id); await page.click('button:has-text("Add")'); }
         await page.click('button:has-text("Save draft")'); await page.waitForSelector('button:has-text("Issue quotation")');
-        await page.click('button:has-text("Issue quotation")'); await page.waitForSelector('h1:has-text("QT/")');
+        await page.click('button:has-text("Issue quotation")'); await page.click('.modal button[data-confirm]'); await page.waitForSelector('h1:has-text("QT/")');
         quoteUrl = page.url().replace(URL, '');
       }
       for (const [pname, path, wait, scope, prep] of PAGES) {

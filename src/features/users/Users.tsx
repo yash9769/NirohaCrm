@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useToast } from '../../components/Toast';
+import { resetUsersCache } from '../../firebase/data';
 import { collection, doc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth';
@@ -21,6 +22,7 @@ export function Users() {
   const [f, setF] = useState({ email: '', displayName: '', password: '', role: 'staff' as Role });
 
   const load = useCallback(async () => {
+    resetUsersCache();
     const s = await getDocs(collection(db, 'users'));
     setRows(s.docs.map((d) => ({ id: d.id, ...(d.data() as UserProfile) })));
   }, []);

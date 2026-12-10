@@ -9,6 +9,7 @@ import { BLANK_COMPANY, useCompany } from '../settings/useCompany';
 import { createRevision, deleteDraft, fetchQuotation, issueQuotation, moveStatus } from './api';
 import { PrintSheet, type PrintMode } from './PrintSheet';
 import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/Confirm';
 
 export function QuotationView() {
   const { id = '' } = useParams();
@@ -31,6 +32,7 @@ export function QuotationView() {
   useEffect(() => { load(); }, [load]);
 
   const toast = useToast();
+  const ask = useConfirm();
   async function run(fn: () => Promise<unknown>, done?: string) {
     setErr(''); setBusy(true);
     try { const r = await fn(); await load(); if (done) toast(typeof r === 'string' && done.includes('{n}') ? done.replace('{n}', r) : done.replace(' {n}', '')); }
@@ -66,16 +68,16 @@ export function QuotationView() {
           {q.status === 'draft' && <>
             {canEditDraft && <Link className="btn" to={`/quotations/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>}
             {canEditDraft && <button className="btn btn-primary" disabled={busy}
-              onClick={() => confirm('Issue this quotation? A number is assigned and the rates, items and totals are frozen.') && run(() => issueQuotation(q, user!.uid), 'Quotation {n} issued')}><Icon name="check" size={16} />Issue quotation</button>}
+              onClick={async () => { if (await ask({ title: 'Issue this quotation?', text: 'A number is assigned and the rates, items and totals are frozen. To change a price later you create a revision.', confirmLabel: 'Issue quotation' })) run(() => issueQuotation(q, user!.uid), 'Quotation {n} issued'); }}><Icon name="check" size={16} />Issue quotation</button>}
             {!canEditDraft && <span className="muted">{q.hasOverride ? 'This draft has a rate override; only an admin can edit or issue it.' : 'Only the person who created this draft, or an admin, can edit or issue it.'}</span>}
-            {admin && <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Delete this draft?') && run(async () => { await deleteDraft(id); nav('/quotations'); })}><Icon name="trash" size={16} />Delete draft</button>}</>}
+            {admin && <button className="btn btn-danger" disabled={busy} onClick={async () => { if (await ask({ title: 'Delete this draft?', text: 'Drafts have no number yet, so nothing is lost from your numbering.', confirmLabel: 'Delete draft', danger: true })) run(async () => { await deleteDraft(id); nav('/quotations'); }); }}><Icon name="trash" size={16} />Delete draft</button>}</>}
           {q.status === 'issued' && <>
-            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => moveStatus(id, 'accepted', prompt('Note (optional)') ?? ''), 'Marked as accepted')}><Icon name="check" size={16} />Mark accepted</button>
-            <button className="btn" disabled={busy} onClick={() => run(() => moveStatus(id, 'rejected', prompt('Reason (optional)') ?? ''), 'Marked as rejected')}><Icon name="x" size={16} />Mark rejected</button></>}
+            <button className="btn btn-primary" disabled={busy} onClick={async () => { const r = await ask({ title: 'Mark as accepted?', noteLabel: 'Note (optional)', confirmLabel: 'Mark accepted' }); if (r) run(() => moveStatus(id, 'accepted', r.note), 'Marked as accepted'); }}><Icon name="check" size={16} />Mark accepted</button>
+            <button className="btn" disabled={busy} onClick={async () => { const r = await ask({ title: 'Mark as rejected?', noteLabel: 'Reason (optional)', confirmLabel: 'Mark rejected' }); if (r) run(() => moveStatus(id, 'rejected', r.note), 'Marked as rejected'); }}><Icon name="x" size={16} />Mark rejected</button></>}
           {frozen && <button className="btn" disabled={busy || (q.hasOverride && !admin)}
             onClick={() => run(async () => nav(`/quotations/${await createRevision(q, user!.uid)}/edit`))}><Icon name="copy" size={16} />Create revision</button>}
           {(q.status === 'issued' || q.status === 'accepted') && admin &&
-            <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Cancel this quotation? This cannot be undone.') && run(() => moveStatus(id, 'cancelled', prompt('Reason (optional)') ?? ''), 'Quotation cancelled')}>Cancel quotation</button>}
+            <button className="btn btn-danger" disabled={busy} onClick={async () => { const r = await ask({ title: 'Cancel this quotation?', text: 'This cannot be undone.', noteLabel: 'Reason (optional)', confirmLabel: 'Cancel quotation', danger: true }); if (r) run(() => moveStatus(id, 'cancelled', r.note), 'Quotation cancelled'); }}>Cancel quotation</button>}
           <span style={{ flex: 1 }} />
           {q.leadId && <Link className="btn btn-ghost" to={`/leads/${q.leadId}`}><Icon name="leads" size={15} />Lead</Link>}
           {q.customerId && <Link className="btn btn-ghost" to={`/customers/${q.customerId}`}><Icon name="customers" size={15} />Customer</Link>}

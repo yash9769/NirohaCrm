@@ -39,6 +39,7 @@ export function LeadList() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overLane, setOverLane] = useState<Stage | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones: filters are tucked away until asked for
 
   const load = useCallback(() => {
     setItems(null); setErr('');
@@ -104,6 +105,10 @@ export function LeadList() {
           <Link className="btn btn-primary" to="/leads/new"><Icon name="plus" size={16} />New lead</Link></>} />
       <div className="toolbar">
         <div className="search"><Icon name="search" size={16} /><input placeholder="Filter by name, phone or company" aria-label="Filter by name, phone or company" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <button className={`btn filters-toggle${filtersOpen ? ' on' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+          <Icon name="list" size={16} />Filters{(mine ? 1 : 0) + (dueOnly ? 1 : 0) + (showArchived ? 1 : 0) + (stage ? 1 : 0) + (sort !== 'updated' ? 1 : 0) > 0
+            && <span className="n">{(mine ? 1 : 0) + (dueOnly ? 1 : 0) + (showArchived ? 1 : 0) + (stage ? 1 : 0) + (sort !== 'updated' ? 1 : 0)}</span>}</button>
+        <div className={`filters${filtersOpen ? ' open' : ''}`}>
         {view === 'list' && <select style={{ width: 170 }} value={stage} onChange={(e) => setStage(e.target.value as Stage | '')} aria-label="Stage">
           <option value="">All stages</option>{STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>}
         <select style={{ width: 190 }} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort leads">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -116,6 +121,7 @@ export function LeadList() {
           <button className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}><Icon name="list" size={15} />List</button>
         </div>
         <button className="btn btn-ghost" onClick={load} title="Reload from the database"><Icon name="refresh" size={15} />Refresh</button>
+        </div>
       </div>
       <Alert>{err}</Alert>
       {!items && !err && <Loading />}

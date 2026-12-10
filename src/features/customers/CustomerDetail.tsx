@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Alert, Avatar, Empty, Loading, PageHeader, QuoteBadge, StageBadge } from '../../components/ui';
 import { addInteraction, fetchInteractions } from '../leads/api';
 import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/Confirm';
 import { Timeline } from '../leads/Timeline';
 import { fetchQuotationsFor } from '../quotations/api';
 import { fetchCustomer, fetchLeadsOfCustomer, setCustomerArchived, type CustomerDoc } from './api';
@@ -19,6 +20,7 @@ export function CustomerDetail() {
   const { user, profile } = useAuth();
   const admin = profile?.role === 'admin';
   const toast = useToast();
+  const ask = useConfirm();
   const users = useUsers();
   const [c, setC] = useState<CustomerDoc | null | undefined>(undefined);
   const [items, setItems] = useState<Interaction[]>([]);
@@ -50,7 +52,7 @@ export function CustomerDetail() {
         sub={<><span>{c.type === 'company' ? 'Company or society' : 'Individual'}</span>{c.companyName && <span>Contact: {c.name}</span>}{c.city && <span>{c.city}</span>}</>}
         actions={<><a className="btn" href={`tel:${c.phone}`}><Icon name="phone" size={16} />Call</a><Link className="btn" to={`/customers/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
           {admin && <button className={`btn${c.archived ? '' : ' btn-danger'}`}
-            onClick={async () => { if (!c.archived && !confirm('Archive this customer? They disappear from the lists. Their history and quotations are kept and you can restore them.')) return;
+            onClick={async () => { if (!c.archived && !(await ask({ title: 'Archive this customer?', text: 'They disappear from the lists. Their history and quotations are kept and you can restore them.', confirmLabel: 'Archive customer', danger: true }))) return;
               try { await setCustomerArchived(id, !c.archived); toast(c.archived ? 'Customer restored' : 'Customer archived'); await load(); } catch { toast('That was refused.', 'error'); } }}>
             <Icon name="box" size={16} />{c.archived ? 'Restore' : 'Archive'}</button>}
           <Link className="btn btn-primary" to={`/quotations/new?customerId=${id}`}><Icon name="quote" size={16} />Create quotation</Link></>} />
