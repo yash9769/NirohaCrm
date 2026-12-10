@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useToast } from '../../components/Toast';
 import { collection, doc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth';
@@ -14,6 +15,7 @@ type Row = UserProfile & { id: string };
  *  so the admin stays signed in (no Cloud Functions / Admin SDK on the free plan). */
 export function Users() {
   const { user } = useAuth();
+  const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [err, setErr] = useState('');
   const [f, setF] = useState({ email: '', displayName: '', password: '', role: 'staff' as Role });
@@ -36,7 +38,7 @@ export function Users() {
         email: f.email.trim(), displayName: f.displayName.trim(), role: f.role, active: true,
         createdAt: serverTimestamp(), createdBy: user!.uid,
       });
-      setF({ email: '', displayName: '', password: '', role: 'staff' });
+      setF({ email: '', displayName: '', password: '', role: 'staff' }); toast('User added. Ask them to use \u201cForgot password?\u201d to set their own password.');
       await load();
     } catch (ex) {
       const code = (ex as { code?: string }).code ?? '';
@@ -48,7 +50,7 @@ export function Users() {
   }
   async function patch(id: string, p: Partial<UserProfile>) {
     setErr('');
-    try { await updateDoc(doc(db, 'users', id), p); await load(); }
+    try { await updateDoc(doc(db, 'users', id), p); await load(); toast(p.active === false ? 'User deactivated' : p.active === true ? 'User activated' : 'Role updated'); }
     catch { setErr('Update refused (you cannot change your own role or deactivate yourself).'); }
   }
 

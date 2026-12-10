@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Alert, Loading, PageHeader } from '../../components/ui';
-import { createLead, fetchLead, updateLead, type LeadInput } from './api';
+import { createLead, fetchLead, findByPhone, updateLead, type LeadInput } from './api';
+import { STAGE_LABEL, type Stage } from '../../domain/types';
 
 export const SOURCES = ['Walk-in', 'Referral', 'Website', 'Social media', 'Phone enquiry', 'Channel partner', 'Other'];
 const empty: LeadInput = { name: '', phone: '', customerType: 'individual', source: 'Walk-in' };
@@ -16,6 +17,12 @@ export function LeadForm() {
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(!id);
   const [busy, setBusy] = useState(false);
+  const [dupes, setDupes] = useState<Awaited<ReturnType<typeof findByPhone>>>([]);
+  useEffect(() => { // new leads only: warn when the phone number is already in the CRM
+    if (id) return;
+    const t = setTimeout(() => { findByPhone(f.phone).then(setDupes).catch(() => setDupes([])); }, 500);
+    return () => clearTimeout(t);
+  }, [f.phone, id]);
   useEffect(() => {
     if (!id) return;
     fetchLead(id).then((l) => { if (l) { setF(l); setKw(l.systemSizeKw?.toString() ?? ''); } setReady(true); });
@@ -49,7 +56,11 @@ export function LeadForm() {
                 <option value="individual">Individual (home owner)</option><option value="company">Company / society (B2B)</option></select></label>
               {f.customerType === 'company' ? <label className="field">Company name<input value={f.companyName ?? ''} onChange={(e) => set('companyName', e.target.value)} required /></label> : <span />}
               <label className="field">Contact name<input value={f.name} onChange={(e) => set('name', e.target.value)} required maxLength={120} /></label>
-              <label className="field">Phone<input value={f.phone} onChange={(e) => set('phone', e.target.value)} required maxLength={20} inputMode="tel" /></label>
+              <label className="field">Phone<input value={f.phone} onChange={(e) => set('phone', e.target.value)} required maxLength={20} inputMode="tel" aria-describedby={dupes.length ? 'dupe-note' : undefined} /></label>
+              {dupes.length > 0 && <div className="alert warn full" id="dupe-note" style={{ marginBottom: 0 }}>
+                <div>This phone number is already in the CRM:{' '}
+                  {dupes.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Link to={x.kind === 'lead' ? `/leads/${x.id}` : `/customers/${x.id}`}>{x.name}</Link> ({x.kind === 'lead' ? `lead, ${STAGE_LABEL[x.detail as Stage] ?? x.detail}` : 'customer'})</span>)}.
+                  {' '}You can still save a new lead.</div></div>}
               <label className="field">Email<input type="email" value={f.email ?? ''} onChange={(e) => set('email', e.target.value)} /></label>
               <label className="field">Source<select value={f.source ?? ''} onChange={(e) => set('source', e.target.value)}>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select></label>
             </div>

@@ -8,6 +8,7 @@ import { Alert, Empty, Loading, PageHeader, QuoteBadge } from '../../components/
 import { BLANK_COMPANY, useCompany } from '../settings/useCompany';
 import { createRevision, deleteDraft, fetchQuotation, issueQuotation, moveStatus } from './api';
 import { PrintSheet, type PrintMode } from './PrintSheet';
+import { useToast } from '../../components/Toast';
 
 export function QuotationView() {
   const { id = '' } = useParams();
@@ -29,9 +30,10 @@ export function QuotationView() {
   const load = useCallback(() => fetchQuotation(id).then(setQ).catch(() => { setErr('Could not load this quotation.'); setQ(null); }), [id]);
   useEffect(() => { load(); }, [load]);
 
-  async function run(fn: () => Promise<unknown>) {
+  const toast = useToast();
+  async function run(fn: () => Promise<unknown>, done?: string) {
     setErr(''); setBusy(true);
-    try { await fn(); await load(); }
+    try { const r = await fn(); await load(); if (done) toast(typeof r === 'string' && done.includes('{n}') ? done.replace('{n}', r) : done.replace(' {n}', '')); }
     catch { setErr('Action refused. This may be a permission limit, or someone else issued a number at the same moment; please try again.'); }
     setBusy(false);
   }
@@ -41,6 +43,12 @@ export function QuotationView() {
   const canEditDraft = q.status === 'draft' && (admin || (mine && !q.hasOverride));
   const frozen = q.status !== 'draft';
   const c = q.customerSnapshot;
+  // WhatsApp: opens the chat with a ready message; the PDF (Print / Save as PDF) is attached by the user
+  const waDigits = (c.phone ?? '').replace(/\D/g, '');
+  const waNumber = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+  const waText = `Namaste ${c.name}, please find your solar quotation ${q.number ?? ''} from ${company.name} for ${formatINR(q.totals.grandTotal)}`
+    + `${q.validUntil ? `, valid until ${q.validUntil.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}. The PDF is attached.`;
+  const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`;
   return (
     <>
       <div className="no-print">
@@ -51,22 +59,23 @@ export function QuotationView() {
               <button className={mode === 'detailed' ? 'on' : ''} aria-pressed={mode === 'detailed'} onClick={() => setMode('detailed')}>Detailed</button>
               <button className={mode === 'summary' ? 'on' : ''} aria-pressed={mode === 'summary'} onClick={() => setMode('summary')}>Summary</button></div>
             <button className="btn btn-primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print / Save as PDF</button>
+            {frozen && q.status !== 'cancelled' && waNumber.length >= 10 && <a className="btn" href={waUrl} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={16} />Send on WhatsApp</a>}
           </>} />
         <Alert>{err}</Alert>
         <div style={{ marginBottom: 18 }}><div className="toolbar" style={{ marginBottom: 12 }}>
           {q.status === 'draft' && <>
             {canEditDraft && <Link className="btn" to={`/quotations/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>}
             {canEditDraft && <button className="btn btn-primary" disabled={busy}
-              onClick={() => confirm('Issue this quotation? A number is assigned and the rates, items and totals are frozen.') && run(() => issueQuotation(q, user!.uid))}><Icon name="check" size={16} />Issue quotation</button>}
+              onClick={() => confirm('Issue this quotation? A number is assigned and the rates, items and totals are frozen.') && run(() => issueQuotation(q, user!.uid), 'Quotation {n} issued')}><Icon name="check" size={16} />Issue quotation</button>}
             {!canEditDraft && <span className="muted">{q.hasOverride ? 'This draft has a rate override; only an admin can edit or issue it.' : 'Only the person who created this draft, or an admin, can edit or issue it.'}</span>}
             {admin && <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Delete this draft?') && run(async () => { await deleteDraft(id); nav('/quotations'); })}><Icon name="trash" size={16} />Delete draft</button>}</>}
           {q.status === 'issued' && <>
-            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => moveStatus(id, 'accepted', prompt('Note (optional)') ?? ''))}><Icon name="check" size={16} />Mark accepted</button>
-            <button className="btn" disabled={busy} onClick={() => run(() => moveStatus(id, 'rejected', prompt('Reason (optional)') ?? ''))}><Icon name="x" size={16} />Mark rejected</button></>}
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => moveStatus(id, 'accepted', prompt('Note (optional)') ?? ''), 'Marked as accepted')}><Icon name="check" size={16} />Mark accepted</button>
+            <button className="btn" disabled={busy} onClick={() => run(() => moveStatus(id, 'rejected', prompt('Reason (optional)') ?? ''), 'Marked as rejected')}><Icon name="x" size={16} />Mark rejected</button></>}
           {frozen && <button className="btn" disabled={busy || (q.hasOverride && !admin)}
             onClick={() => run(async () => nav(`/quotations/${await createRevision(q, user!.uid)}/edit`))}><Icon name="copy" size={16} />Create revision</button>}
           {(q.status === 'issued' || q.status === 'accepted') && admin &&
-            <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Cancel this quotation? This cannot be undone.') && run(() => moveStatus(id, 'cancelled', prompt('Reason (optional)') ?? ''))}>Cancel quotation</button>}
+            <button className="btn btn-danger" disabled={busy} onClick={() => confirm('Cancel this quotation? This cannot be undone.') && run(() => moveStatus(id, 'cancelled', prompt('Reason (optional)') ?? ''), 'Quotation cancelled')}>Cancel quotation</button>}
           <span style={{ flex: 1 }} />
           {q.leadId && <Link className="btn btn-ghost" to={`/leads/${q.leadId}`}><Icon name="leads" size={15} />Lead</Link>}
           {q.customerId && <Link className="btn btn-ghost" to={`/customers/${q.customerId}`}><Icon name="customers" size={15} />Customer</Link>}

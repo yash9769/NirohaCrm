@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useToast } from '../../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { fmtDate, useUsers } from '../../firebase/data';
 import { formatINR, paiseToRupees, rupeesToPaise } from '../../domain/money';
@@ -12,6 +13,7 @@ const blank: FormState = { name: '', category: CATEGORIES[0], unit: 'nos', rate:
 
 export function Catalog() {
   const { user, profile } = useAuth();
+  const toast = useToast();
   const admin = profile?.role === 'admin';
   const users = useUsers();
   const [rows, setRows] = useState<Component[] | null>(null);
@@ -37,7 +39,7 @@ export function Catalog() {
       const input: ComponentInput = { name: f.name, category: f.category, unit: f.unit, ratePaise: rupeesToPaise(f.rate),
         hsn: f.hsn || undefined, gstRate: f.gst ? Number(f.gst) : undefined, active: f.active };
       if (editing === 'new') await createComponent(input, user!.uid); else await updateComponent(editing!, input, user!.uid);
-      setEditing(null); await load();
+      setEditing(null); await load(); toast(editing === 'new' ? 'Component added to the catalog' : 'Component saved');
     } catch { setErr('Could not save. Check the rate and required fields.'); }
   }
   async function showHistory(c: Component) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from './Icon';
 import { STAGE_LABEL, type QuoteStatus, type Stage } from '../domain/types';
@@ -94,7 +95,8 @@ export function Modal({ title, onClose, children, footer }: { title: ReactNode; 
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); opener?.focus?.(); };
   }, [onClose]);
-  return (
+  // rendered at the end of <body>: never nested inside a page's own form
+  return createPortal((
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} ref={box}>
         <div className="card-head"><h2>{title}</h2><button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></div>
@@ -102,7 +104,7 @@ export function Modal({ title, onClose, children, footer }: { title: ReactNode; 
         {footer && <div className="form-foot">{footer}</div>}
       </div>
     </div>
-  );
+  ), document.body);
 }
 
 /** Follow-up chip: red when overdue, amber when due today. */

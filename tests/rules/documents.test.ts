@@ -119,6 +119,29 @@ describe('issuing = freezing + gapless numbering', () => {
     await assertSucceeds(setDoc(doc(as(env, 'staff1'), `counters/quotation-${FY}`), { value: 4 }));
     await assertFails(setDoc(doc(as(env, 'staff1'), 'counters/junk'), { value: 1 }));
   });
+  it('issuing from a lead can move the lead to Quotation Sent in the same batch (with its history entry)', async () => {
+    await seedQuote('Q1', { leadId: 'L1' });
+    await seed(env, 'leads/L1', { name: 'Asha', nameLower: 'asha', phone: '9000000000', customerType: 'individual', stage: 'site_visit',
+      createdBy: 'staff1', createdAt: new Date(), updatedAt: new Date() });
+    const db = as(env, 'staff1');
+    const ok = writeBatch(db);
+    ok.set(doc(db, `counters/quotation-${FY}`), { value: 1 });
+    ok.update(doc(db, 'quotations/Q1'), issuePatch('staff1', 1));
+    ok.set(doc(db, 'interactions/EV1'), { type: 'stage_change', leadId: 'L1', fromStage: 'site_visit', toStage: 'quotation_sent', body: 'Quotation issued', createdBy: 'staff1', createdAt: serverTimestamp() });
+    ok.update(doc(db, 'leads/L1'), { stage: 'quotation_sent', lastStageChangeId: 'EV1', stageUpdatedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    await assertSucceeds(ok.commit());
+  });
+  it('the lead move is still refused without the history entry', async () => {
+    await seedQuote('Q1', { leadId: 'L1' });
+    await seed(env, 'leads/L1', { name: 'Asha', nameLower: 'asha', phone: '9000000000', customerType: 'individual', stage: 'site_visit',
+      createdBy: 'staff1', createdAt: new Date(), updatedAt: new Date() });
+    const db = as(env, 'staff1');
+    const bad = writeBatch(db);
+    bad.set(doc(db, `counters/quotation-${FY}`), { value: 1 });
+    bad.update(doc(db, 'quotations/Q1'), issuePatch('staff1', 1));
+    bad.update(doc(db, 'leads/L1'), { stage: 'quotation_sent', lastStageChangeId: 'missing', updatedAt: serverTimestamp() });
+    await assertFails(bad.commit());
+  });
   it('content cannot be changed while issuing', async () => {
     await seedQuote('Q1');
     await assertFails(issue('staff1', 'Q1', 1, { totals: totals({ subtotal: 1, taxable: 1, grandTotal: 1 }) }));

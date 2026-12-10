@@ -63,12 +63,18 @@ export async function fetchQuotationsFor(field: 'leadId' | 'customerId', id: str
  * Issue = assign the next gapless number for the financial year and freeze.
  * Counter bump + quotation update happen in ONE transaction; the rules verify both.
  */
+/** Stages before "Quotation sent": issuing a quotation from a lead in one of these moves the lead forward. */
+const BEFORE_QUOTE = ['new_lead', 'contacted', 'site_visit'];
+
 export async function issueQuotation(q: Quotation, uid: string): Promise<string> {
   const fy = fyLabel(new Date());
   const counterRef = doc(db, 'counters', `quotation-${fy}`);
   const qRef = doc(db, 'quotations', q.id);
+  const leadRef = q.leadId ? doc(db, 'leads', q.leadId) : null;
   return runTransaction(db, async (tx) => {
+    // all reads first (Firestore transaction rule)
     const c = await tx.get(counterRef);
+    const lead = leadRef ? await tx.get(leadRef) : null;
     const seq = (c.exists() ? (c.data().value as number) : 0) + 1;
     const number = `QT/${fy}/${pad(seq)}`;
     tx.set(counterRef, { value: seq });
@@ -78,6 +84,13 @@ export async function issueQuotation(q: Quotation, uid: string): Promise<string>
         type: 'document', leadId: q.leadId, customerId: q.customerId, quotationId: q.id,
         body: `Quotation ${number} issued for ${formatINR(q.totals.grandTotal)}`, createdBy: uid, createdAt: serverTimestamp(),
       }));
+    }
+    // move the lead to "Quotation sent", with the stage-change history entry the rules require
+    if (leadRef && lead?.exists() && BEFORE_QUOTE.includes(lead.data().stage)) {
+      const ev = doc(collection(db, 'interactions'));
+      tx.set(ev, { type: 'stage_change', leadId: q.leadId, fromStage: lead.data().stage, toStage: 'quotation_sent',
+        body: `Quotation ${number} issued`, createdBy: uid, createdAt: serverTimestamp() });
+      tx.update(leadRef, { stage: 'quotation_sent', lastStageChangeId: ev.id, stageUpdatedAt: serverTimestamp(), updatedAt: serverTimestamp() });
     }
     return number;
   });
@@ -97,5 +110,8 @@ export function payloadOf(q: Quotation): DraftPayload {
     notes: q.notes, terms: q.terms, leadId: q.leadId, customerId: q.customerId,
   };
 }
-export const createRevision = (q: Quotation, uid: string) =>
-  createDraft(payloadOf(q), uid, { revisionOf: q.id, revision: q.revision + 1 });
+/** A revision gets a fresh validity period (same number of days as the original, from today). */
+export function createRevision(q: Quotation, uid: string) {
+  const days = q.validUntil ? Math.max(1, Math.round((q.validUntil.toMillis() - (q.issuedAt ?? q.createdAt).toMillis()) / 86400000)) : 15;
+  return createDraft({ ...payloadOf(q), validUntil: new Date(Date.now() + days * 86400000) }, uid, { revisionOf: q.id, revision: q.revision + 1 });
+}

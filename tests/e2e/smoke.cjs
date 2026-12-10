@@ -183,6 +183,14 @@ let stopServer = () => {};
     await page.waitForSelector('text=Reason for rate override');
     await page.click('button:has-text("Save draft")');
     await page.waitForSelector('text=Enter a reason for the rate override.');
+    // admin-only custom item (not from the catalog)
+    await page.click('button:has-text("Custom item")');
+    await page.fill('.modal label:has-text("Description") input', 'Net-metering liaison fee');
+    await page.fill('.modal label:has-text("Rate") input', '2500');
+    await page.click('.modal button:has-text("Add item")');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForSelector('td:has-text("Net-metering liaison fee") >> text=Custom item, per job');
+    assert.equal(await page.locator('h1:has-text("Edit draft quotation")').count(), 1, 'adding a custom item must not submit the quotation');
     await page.fill('label:has-text("Reason for rate override") input', 'Festival offer');
     await page.click('button:has-text("Save draft")');
     await page.waitForSelector('h1:has-text("Draft quotation")');
@@ -213,6 +221,27 @@ let stopServer = () => {};
     await page.click('button:has-text("Issue quotation")');
     await page.waitForSelector('h1:has-text("QT/")');
     assert.match(await page.innerText('.page-head h1'), /0002/);   // gapless numbering continues
+    // staff: duplicate phone warning, then a quotation issued from that lead moves it to Quotation Sent
+    await nav('Leads');
+    await page.click('.page-head a:has-text("New lead")');
+    await page.fill('label:has-text("Contact name") input', 'Kiran More');
+    await page.fill('label:has-text("Phone") input', '9820000000');
+    await page.waitForSelector('#dupe-note:has-text("Ramesh Patil")');
+    await page.click('button:has-text("Save lead")');
+    await page.waitForSelector('h1:has-text("Kiran More")');
+    await page.click('.page-head a:has-text("Create quotation")');
+    await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Kiran More'));
+    await page.selectOption('select:has(option:has-text("Add component"))', { index: 1 });
+    await page.click('button:has-text("Add")');
+    await page.click('button:has-text("Save draft")');
+    await page.waitForSelector('h1:has-text("Draft quotation")');
+    await page.click('button:has-text("Issue quotation")');
+    await page.waitForSelector('h1:has-text("QT/")');
+    await page.waitForSelector('.toast:has-text("issued")');
+    assert.match(await page.getAttribute('a:has-text("Send on WhatsApp")', 'href'), /^https:\/\/wa\.me\/919820000000\?text=/);
+    await page.click('.toolbar a:has-text("Lead")');
+    await page.waitForSelector('.step.current:has-text("Quotation Sent")');
+    await page.waitForSelector('.timeline li:has-text("Stage changed"):has-text("Quotation Sent")');
     await nav('Quotations');
     await page.click('tr:has(.tag.draft) a');                           // admin's override draft
     await page.waitForSelector('text=only an admin can edit or issue it');

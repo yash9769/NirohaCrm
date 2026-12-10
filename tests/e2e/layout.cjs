@@ -127,6 +127,7 @@ let failed = false;
       ['lead won form', '/leads/lead-shah', '.timeline', null, async (pg) => { await pg.selectOption('form[aria-label="Move stage"] select', 'won'); }],
       ['catalog edit dialog', '/catalog', 'h1', '.modal', async (pg) => { await pg.click('button:has-text("New component")'); await pg.waitForSelector('.modal'); }],
       ['rate history dialog', '/catalog', 'h1', '.modal', async (pg) => { await pg.click('td button:has-text("History")'); await pg.waitForSelector('.modal td'); }],
+      ['custom item dialog', '/quotations/new?customerId=cust-sunita', 'button:has-text("Save draft")', '.modal', async (pg) => { await pg.click('button:has-text("Custom item")'); await pg.waitForSelector('.modal'); }],
       ['phone menu open', '/', '.headline', '.sidebar', async (pg, phone) => { if (!phone) return 'skip'; await pg.click('button[aria-label="Open menu"]'); await pg.waitForTimeout(400); }],
     ];
     const report = [];

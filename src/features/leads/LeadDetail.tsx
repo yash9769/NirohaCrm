@@ -10,6 +10,7 @@ import { convertLead } from '../customers/api';
 import { fetchQuotationsFor } from '../quotations/api';
 import { addInteraction, changeStage, fetchInteractions, fetchLead, setFollowUp } from './api';
 import { Timeline } from './Timeline';
+import { useToast } from '../../components/Toast';
 
 const PATH: Stage[] = ['new_lead', 'contacted', 'site_visit', 'quotation_sent', 'negotiation', 'won'];
 const LOGGABLE: [InteractionType, string, IconName][] = [
@@ -63,24 +64,25 @@ export function LeadDetail() {
   const [fu, setFu] = useState(''); const [fuNote, setFuNote] = useState('');
   useEffect(() => { if (lead) setTo(nextStage(lead.stage)); }, [lead?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function run(fn: () => Promise<void>) {
+  const toast = useToast();
+  async function run(fn: () => Promise<void>, done?: string) {
     setErr(''); setBusy(true);
-    try { await fn(); await load(); } catch { setErr('Action failed. You may not have permission, or a field is invalid.'); }
+    try { await fn(); await load(); if (done) toast(done); } catch { setErr('Action failed. You may not have permission, or a field is invalid.'); toast('That didn\u2019t save. Check the fields and try again.', 'error'); }
     setBusy(false);
   }
   const doStage = (e: FormEvent) => { e.preventDefault(); return run(async () => {
     await changeStage(lead!, { to, note: note || undefined, lostReason: lostReason || undefined,
       wonValuePaise: to === 'won' ? rupeesToPaise(wonVal) : undefined }, user!.uid);
     setNote(''); setLostReason(''); setWonVal('');
-  }); };
+  }, `Moved to ${STAGE_LABEL[to]}`); };
   const doLog = (e: FormEvent) => { e.preventDefault(); return run(async () => {
     await addInteraction({ leadId: id, customerId: lead?.customerId }, type, body, user!.uid,
       type === 'site_visit' ? { visitAt: new Date(visitAt), outcome: outcome || undefined } : {});
     setBody(''); setOutcome('');
-  }); };
+  }, `${LOGGABLE.find(([t]) => t === type)?.[1]} saved to the history`); };
   const doFollow = (e: FormEvent) => { e.preventDefault(); return run(async () => {
     await setFollowUp(id, fu ? new Date(fu) : null, fuNote); setFu(''); setFuNote('');
-  }); };
+  }, fu ? 'Follow-up scheduled' : 'Follow-up cleared'); };
 
   if (lead === undefined) return <Loading />;
   if (lead === null) return <><Alert>{err}</Alert><Empty icon="leads" title="Lead not found" action={<Link className="btn" to="/leads">Back to leads</Link>} /></>;
@@ -92,7 +94,7 @@ export function LeadDetail() {
           <a className="btn" href={`tel:${lead.phone}`}><Icon name="phone" size={16} />Call</a>
           {lead.customerId
             ? <Link className="btn" to={`/customers/${lead.customerId}`}><Icon name="customers" size={16} />View customer</Link>
-            : <button className="btn" disabled={busy} onClick={() => run(async () => { await convertLead(lead, user!.uid); })}><Icon name="customers" size={16} />Convert to customer</button>}
+            : <button className="btn" disabled={busy} onClick={() => run(async () => { await convertLead(lead, user!.uid); }, 'Customer created from this lead')}><Icon name="customers" size={16} />Convert to customer</button>}
           <Link className="btn" to={`/leads/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
           <Link className="btn btn-primary" to={`/quotations/new?leadId=${id}`}><Icon name="quote" size={16} />Create quotation</Link>
         </>} />

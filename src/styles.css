@@ -407,6 +407,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .qty-input { width: 84px; } .rate-input { width: 116px; }
 .qty-input, .rate-input { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 16px; }
 
+/* ───────── Toasts ───────── */
+.toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; display: grid; gap: 8px; justify-items: center; pointer-events: none; width: min(92vw, 420px); }
+.toast { display: flex; align-items: center; gap: 10px; background: var(--cell); color: #fff; padding: 12px 18px; border-radius: 999px; box-shadow: 0 12px 30px rgba(22, 22, 22, .25); font-weight: 500; animation: fade-up .3s cubic-bezier(.22, .8, .3, 1) both; }
+.toast svg { color: #9fd3a9; flex: none; }
+.toast.error { background: var(--brick); } .toast.error svg { color: #fff; }
+
 /* ───────── Login ───────── */
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 16px; padding: 16px; background: var(--daylight); }
 .login-art { background: var(--cell); color: #d8d6cf; padding: 44px; display: flex; flex-direction: column; justify-content: space-between; border-radius: 32px; position: relative; overflow: hidden; }
@@ -503,6 +509,7 @@ table.table { width: 100%; border-collapse: collapse; }
   .bottomnav a.active { background: var(--cell); color: #fff; }
   .bottomnav .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .bottomnav.hidden { display: none; }
+  .toasts { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .stat-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-grid, .dash-grid.even { grid-template-columns: minmax(0, 1fr); }
   .headline { font-size: 30px; }

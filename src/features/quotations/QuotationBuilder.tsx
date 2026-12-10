@@ -9,7 +9,7 @@ import { fetchCustomer, fetchCustomers, type CustomerDoc } from '../customers/ap
 import { fetchLead } from '../leads/api';
 import { useCompany } from '../settings/useCompany';
 import { Icon } from '../../components/Icon';
-import { Alert, Card, Empty, Loading, PageHeader } from '../../components/ui';
+import { Alert, Card, Empty, Loading, Modal, PageHeader } from '../../components/ui';
 import { createDraft, fetchQuotation, updateDraft, type DraftPayload } from './api';
 
 interface Row extends LineInput { qtyStr: string; rateStr: string }
@@ -38,6 +38,7 @@ export function QuotationBuilder() {
   const [terms, setTerms] = useState('');
   const [reason, setReason] = useState('');
   const [pick, setPick] = useState('');
+  const [custom, setCustom] = useState<{ name: string; unit: string; rate: string; gst: string; hsn: string } | null>(null);
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
 
@@ -89,6 +90,15 @@ export function QuotationBuilder() {
     setRows((r) => [...r, { componentId: c.id, name: c.name, unit: c.unit, hsn: c.hsn, gstRate: c.gstRate ?? 0, qty: 1,
       catalogRate: c.rate, catalogRev: c.rev, rate: c.rate, qtyStr: '1', rateStr: String(paiseToRupees(c.rate)) }]);
     setPick('');
+  }
+  /** Admin-only one-off line (e.g. liaison fee) that is not in the catalog. Its rate is entered here, so it is not an override. */
+  function addCustom(e: FormEvent) {
+    e.preventDefault(); e.stopPropagation(); // React bubbles portal events to the outer quotation form
+    if (!custom) return;
+    const rate = paiseOf(custom.rate);
+    setRows((r) => [...r, { componentId: `custom-${Date.now()}`, name: custom.name.trim(), unit: custom.unit.trim() || 'job', hsn: custom.hsn.trim() || undefined,
+      gstRate: num(custom.gst), qty: 1, catalogRate: rate, catalogRev: 0, rate, qtyStr: '1', rateStr: custom.rate }]);
+    setCustom(null);
   }
   function refreshRates() {
     setRows((rs) => rs.map((r) => {
@@ -146,11 +156,26 @@ export function QuotationBuilder() {
                 <select style={{ flex: '1 1 240px' }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Component"><option value="">Add component…</option>
                   {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {formatINR(c.rate)}/{c.unit}</option>)}</select>
                 <button type="button" className="btn" onClick={addComponent} disabled={!pick}><Icon name="plus" size={16} />Add</button>
+                {admin && <button type="button" className="btn btn-ghost" onClick={() => setCustom({ name: '', unit: 'job', rate: '', gst: gstEnabled ? '18' : '', hsn: '' })}><Icon name="edit" size={16} />Custom item</button>}
               </div>
+              {custom && <Modal title="Add a custom item" onClose={() => setCustom(null)}>
+                <form onSubmit={addCustom} aria-label="Custom item">
+                  <p className="muted" style={{ marginBottom: 14 }}>For a one-off charge that is not in the catalog, such as a liaison fee or extra structure work. It appears only on this quotation.</p>
+                  <div className="form-grid">
+                    <label className="field full">Description<input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} required maxLength={200} /></label>
+                    <label className="field">Unit<input value={custom.unit} onChange={(e) => setCustom({ ...custom, unit: e.target.value })} placeholder="job, nos, m" /></label>
+                    <label className="field">Rate (₹ per unit)<input inputMode="decimal" value={custom.rate} onChange={(e) => setCustom({ ...custom, rate: e.target.value })} required /></label>
+                    {gstEnabled && <label className="field">GST %<input type="number" min="0" max="40" step="0.01" value={custom.gst} onChange={(e) => setCustom({ ...custom, gst: e.target.value })} /></label>}
+                    {gstEnabled && <label className="field">HSN / SAC<input value={custom.hsn} onChange={(e) => setCustom({ ...custom, hsn: e.target.value })} maxLength={10} /></label>}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
+                    <button type="button" className="btn" onClick={() => setCustom(null)}>Cancel</button><button className="btn btn-primary">Add item</button></div>
+                </form>
+              </Modal>}
               {rows.length > 0 && result ? <div className="table-wrap" style={{ margin: '0 -20px' }}><table className="table stack items-edit">
                 <thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th className="r">Amount</th><th /></tr></thead>
                 <tbody>{rows.map((r, i) => (<tr key={i}>
-                  <td className="cell-main"><div className="primary">{r.name}</div><div className="secondary">Per {r.unit}{gstEnabled && r.hsn ? `, HSN ${r.hsn}` : ''}{gstEnabled ? `, GST ${r.gstRate}%` : ''}</div>
+                  <td className="cell-main"><div className="primary">{r.name}</div><div className="secondary">{r.componentId.startsWith('custom-') ? 'Custom item, per ' : 'Per '}{r.unit}{gstEnabled && r.hsn ? `, HSN ${r.hsn}` : ''}{gstEnabled ? `, GST ${r.gstRate}%` : ''}</div>
                     {result.lines[i].rateSource === 'override' && <span className="override">Rate changed from catalog {formatINR(r.catalogRate)}</span>}</td>
                   <td className="cell-input" data-label="Quantity"><input className="qty-input" inputMode="decimal" value={r.qtyStr} onChange={(e) => setRow(i, { qtyStr: e.target.value })} aria-label={`Quantity of ${r.name}`} /></td>
                   <td className="cell-input" data-label="Rate (₹)"><input className="rate-input" inputMode="decimal" value={r.rateStr} disabled={!admin} title={admin ? '' : 'Only an admin can change a rate'}

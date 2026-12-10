@@ -85,3 +85,17 @@ export async function setFollowUp(leadId: string, when: Date | null, note: strin
   });
   await b.commit();
 }
+
+/** Leads and customers already using this phone number (exact match), to warn before creating a duplicate. */
+export async function findByPhone(phone: string): Promise<{ kind: 'lead' | 'customer'; id: string; name: string; detail: string }[]> {
+  const p = phone.trim();
+  if (p.replace(/\D/g, '').length < 8) return [];
+  const [ls, cs] = await Promise.all([
+    getDocs(query(collection(db, 'leads'), where('phone', '==', p), limit(3))),
+    getDocs(query(collection(db, 'customers'), where('phone', '==', p), limit(3))),
+  ]);
+  return [
+    ...ls.docs.map((d) => ({ kind: 'lead' as const, id: d.id, name: d.data().name as string, detail: d.data().stage as string })),
+    ...cs.docs.map((d) => ({ kind: 'customer' as const, id: d.id, name: (d.data().companyName ?? d.data().name) as string, detail: 'customer' })),
+  ];
+}
