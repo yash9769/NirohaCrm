@@ -1,6 +1,7 @@
-import { collection, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase/init';
 import { clean } from '../../firebase/data';
+import { fetchAll, fetchPage, type Page } from '../../firebase/paging';
 import type { Customer, CustomerType, Lead } from '../../domain/types';
 
 export interface Contact { name: string; phone?: string; email?: string; designation?: string }
@@ -11,9 +12,12 @@ export interface CustomerInput {
 export type CustomerDoc = Customer & { contacts?: Contact[] };
 export const CUSTOMER_LIMIT = 300;
 
-export async function fetchCustomers(): Promise<CustomerDoc[]> {
-  const s = await getDocs(query(collection(db, 'customers'), orderBy('nameLower'), limit(CUSTOMER_LIMIT)));
-  return s.docs.map((d) => ({ id: d.id, ...d.data() }) as CustomerDoc);
+export const fetchCustomersPage = (cursor: Page<CustomerDoc>['cursor'] = null) => fetchPage<CustomerDoc>('customers', 'nameLower', 'asc', cursor);
+export const fetchAllCustomers = () => fetchAll<CustomerDoc>('customers', 'nameLower', 'asc');
+/** The quotation builder's customer picker still wants a simple first page. */
+export async function fetchCustomers(): Promise<CustomerDoc[]> { return (await fetchCustomersPage()).items.filter((c) => !c.archived); }
+export async function setCustomerArchived(id: string, archived: boolean): Promise<void> {
+  await writeBatch(db).update(doc(db, 'customers', id), { archived, updatedAt: serverTimestamp() }).commit();
 }
 export async function fetchCustomer(id: string): Promise<CustomerDoc | null> {
   const s = await getDoc(doc(db, 'customers', id));

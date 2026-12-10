@@ -99,6 +99,21 @@ describe('leads', () => {
     await assertFails(updateDoc(doc(as(env, 'staff1'), 'leads/L1'), { wonValue: 999999, updatedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(doc(as(env, 'admin1'), 'leads/L1'), { wonValue: 999999, updatedAt: serverTimestamp() }));
   });
+  it('only an admin can archive or restore a lead; staff can still edit an archived lead\'s other fields', async () => {
+    await seedLead('L1');
+    await assertFails(updateDoc(doc(as(env, 'staff1'), 'leads/L1'), { archived: true, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as(env, 'admin1'), 'leads/L1'), { archived: true, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as(env, 'staff1'), 'leads/L1'), { notes: 'still editable', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as(env, 'staff1'), 'leads/L1'), { archived: false, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as(env, 'admin1'), 'leads/L1'), { archived: false, updatedAt: serverTimestamp() }));
+  });
+  it('a lead cannot be created already archived', async () => {
+    await assertFails(setDoc(doc(as(env, 'staff1'), 'leads/L9'), lead('staff1', { archived: true })));
+  });
+  it('staff can assign a lead to a colleague', async () => {
+    await seedLead('L1');
+    await assertSucceeds(updateDoc(doc(as(env, 'staff2'), 'leads/L1'), { assignedTo: 'staff1', updatedAt: serverTimestamp() }));
+  });
   it('leads are never deleted', async () => {
     await seedLead();
     await assertFails(deleteDoc(doc(as(env, 'admin1'), 'leads/L1')));
@@ -140,6 +155,11 @@ describe('customers', () => {
     await assertFails(setDoc(doc(db, 'customers/C2'), cust('staff1', { type: 'company' })));
     await assertSucceeds(setDoc(doc(db, 'customers/C3'), cust('staff1', { type: 'company', companyName: 'Acme Pvt Ltd', gstin: '27ABCDE1234F1Z5' })));
     await assertFails(setDoc(doc(db, 'customers/C4'), cust('staff1', { type: 'company', companyName: 'X', gstin: 'BADGSTIN' })));
+  });
+  it('only an admin can archive a customer', async () => {
+    await seed(env, 'customers/C1', { type: 'individual', name: 'A', nameLower: 'a', phone: '1', createdBy: 'staff1', createdAt: new Date(), updatedAt: new Date() });
+    await assertFails(updateDoc(doc(as(env, 'staff1'), 'customers/C1'), { archived: true, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as(env, 'admin1'), 'customers/C1'), { archived: true, updatedAt: serverTimestamp() }));
   });
   it('no deletes; createdBy immutable', async () => {
     await seed(env, 'customers/C1', { type: 'individual', name: 'A', nameLower: 'a', phone: '1', createdBy: 'staff1', createdAt: new Date(), updatedAt: new Date() });

@@ -67,7 +67,12 @@ export function Empty({ icon = 'doc', title, text, action }: { icon?: IconName; 
   );
 }
 
-export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="loading"><span className="spinner" />{label}</div>;
+export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
+  <div className="loading" role="status" aria-label={label}>
+    <span className="sr-only">{label}</span>
+    <div className="sk card" /><div className="sk card" style={{ animationDelay: '.1s' }} /><div className="sk" style={{ width: '60%' }} />
+  </div>
+);
 
 export function Alert({ kind = 'error', children }: { kind?: 'error' | 'info' | 'ok' | 'warn'; children: ReactNode }) {
   if (!children) return null;

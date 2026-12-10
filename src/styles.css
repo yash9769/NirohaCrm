@@ -334,6 +334,17 @@ table.table { width: 100%; border-collapse: collapse; }
 .lane-head .kw-total { font-size: 13.5px; color: var(--ink-2); }
 .deal { display: block; background: var(--white); border: 1px solid var(--hair); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 11px; margin-bottom: 8px; color: var(--ink); text-decoration: none; }
 .deal:hover { border-color: var(--cell); }
+.deal-main { display: block; color: inherit; text-decoration: none; }
+.deal-main:hover { text-decoration: none; }
+.deal[draggable=true] { cursor: grab; }
+.deal.dragging { opacity: .45; transform: scale(.97); }
+.deal.archived { opacity: .6; }
+.deal-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.deal-act { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--busbar); background: #fff; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none; }
+.deal-act:hover { border-color: var(--cell); color: var(--ink); text-decoration: none; }
+.assignee { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; background: var(--pastel-green); color: #3d7a55; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+.lane { transition: background-color .15s; border-radius: 16px; }
+.lane.drop-over { background: rgba(122, 166, 131, .18); outline: 2px dashed var(--bar); outline-offset: -6px; }
 .deal .name { font-weight: 600; line-height: 1.3; }
 .deal .co { color: var(--ink-2); font-size: 13.5px; line-height: 1.3; margin-top: 2px; }
 .deal .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; align-items: center; font-size: 13.5px; color: var(--ink-3); }
@@ -384,7 +395,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .alert.info { background: var(--cell-soft); color: var(--cell); }
 .alert.ok { background: var(--leaf-soft); color: var(--leaf); }
 .alert.warn { background: var(--warn-soft); color: var(--warn-ink); border-left-color: #c9a24a; }
-.loading { display: flex; align-items: center; gap: 10px; color: var(--ink-2); padding: 40px 0; }
+.loading { display: grid; gap: 14px; padding: 8px 0 24px; }
+.sk { height: 18px; border-radius: 9px; background: linear-gradient(90deg, #e3e0d9 25%, #efede8 37%, #e3e0d9 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+.sk.card { height: 92px; border-radius: 22px; }
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--busbar); border-top-color: var(--cell); animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .list { list-style: none; margin: 0; padding: 0; }
@@ -584,6 +598,8 @@ table.table { width: 100%; border-collapse: collapse; }
   .lane.on { display: block; }
   .lane-head { display: none; }
   .deal { padding: 12px 14px; }
+  .deal-act { min-height: 44px; min-width: 44px; padding: 0 14px; }
+  .assignee { width: 36px; height: 36px; }
 }
 @media (max-width: 400px) {
   .agenda li { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; }

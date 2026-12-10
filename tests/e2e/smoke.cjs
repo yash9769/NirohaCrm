@@ -90,7 +90,7 @@ let stopServer = () => {};
     await page.waitForSelector('.lane:has(.lane-head:has-text("Won")) .deal:has-text("Ramesh Patil")');
 
     // convert lead to customer, then edit the customer (company details + GSTIN + contact person)
-    await page.click('.deal:has-text("Ramesh Patil")');
+    await page.click('.deal:has-text("Ramesh Patil") .deal-main');
     await page.click('button:has-text("Convert to customer")');
     await page.click('a:has-text("View customer")');
     await page.waitForSelector('h1:has-text("Ramesh Patil")');

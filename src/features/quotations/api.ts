@@ -1,9 +1,10 @@
 import {
-  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp,
   Timestamp, updateDoc, where,
 } from 'firebase/firestore';
 import { db } from '../../firebase/init';
 import { clean } from '../../firebase/data';
+import { fetchAll, fetchPage, type Page } from '../../firebase/paging';
 import { formatINR } from '../../domain/money';
 import type { CustomerSnapshot, Quotation, QuoteStatus } from '../../domain/types';
 import { fyLabel, pad, type FormulaRef, type PricedLine, type Totals } from '../../engine';
@@ -49,10 +50,8 @@ export async function fetchQuotation(id: string): Promise<Quotation | null> {
   const s = await getDoc(doc(db, 'quotations', id));
   return s.exists() ? asQuote(s) : null;
 }
-export async function fetchQuotations(): Promise<Quotation[]> {
-  const s = await getDocs(query(collection(db, 'quotations'), orderBy('createdAt', 'desc'), limit(200)));
-  return s.docs.map(asQuote);
-}
+export const fetchQuotationsPage = (cursor: Page<Quotation>['cursor'] = null) => fetchPage<Quotation>('quotations', 'createdAt', 'desc', cursor);
+export const fetchAllQuotations = () => fetchAll<Quotation>('quotations', 'createdAt', 'desc');
 /** Single-field filter only (no composite index); newest first on the client. */
 export async function fetchQuotationsFor(field: 'leadId' | 'customerId', id: string): Promise<Quotation[]> {
   const s = await getDocs(query(collection(db, 'quotations'), where(field, '==', id), limit(50)));

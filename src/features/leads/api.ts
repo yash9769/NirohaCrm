@@ -4,13 +4,25 @@ import {
 } from 'firebase/firestore';
 import { db } from '../../firebase/init';
 import { clean } from '../../firebase/data';
+import { fetchAll, fetchPage, type Page } from '../../firebase/paging';
 import type { CustomerType, Interaction, InteractionType, Lead, Stage } from '../../domain/types';
 
-export const LEAD_LIMIT = 300;
+export const fetchLeadsPage = (cursor: Page<Lead>['cursor'] = null) => fetchPage<Lead>('leads', 'updatedAt', 'desc', cursor);
+export const fetchAllLeads = () => fetchAll<Lead>('leads', 'updatedAt', 'desc');
 
-export async function fetchLeads(): Promise<Lead[]> {
-  const s = await getDocs(query(collection(db, 'leads'), orderBy('updatedAt', 'desc'), limit(LEAD_LIMIT)));
-  return s.docs.map((d) => ({ id: d.id, ...d.data() }) as Lead).filter((l) => !('archived' in l && (l as { archived?: boolean }).archived));
+/** Admin only (rules): hide a lead from lists and the dashboard, or bring it back. History stays. */
+export async function setLeadArchived(id: string, archived: boolean): Promise<void> {
+  await writeBatch(db).update(doc(db, 'leads', id), { archived, updatedAt: serverTimestamp() }).commit();
+}
+
+/** Assign (or unassign) a lead, and record who did it in the history. */
+export async function assignLead(leadId: string, assigneeId: string | null, assigneeName: string, byUid: string): Promise<void> {
+  const b = writeBatch(db);
+  b.update(doc(db, 'leads', leadId), { assignedTo: assigneeId ?? deleteField(), updatedAt: serverTimestamp() });
+  b.set(doc(collection(db, 'interactions')), {
+    type: 'note', leadId, body: assigneeId ? `Assigned to ${assigneeName}` : 'Assignment removed', createdBy: byUid, createdAt: serverTimestamp(),
+  });
+  await b.commit();
 }
 export async function fetchLead(id: string): Promise<Lead | null> {
   const s = await getDoc(doc(db, 'leads', id));
@@ -30,7 +42,7 @@ export async function createLead(input: LeadInput, uid: string): Promise<string>
   const ref = doc(collection(db, 'leads'));
   const b = writeBatch(db);
   b.set(ref, {
-    ...clean({ ...input }), nameLower: input.name.trim().toLowerCase(), stage: 'new_lead',
+    ...clean({ ...input }), nameLower: input.name.trim().toLowerCase(), stage: 'new_lead', assignedTo: uid,
     createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   b.set(doc(collection(db, 'interactions')), {

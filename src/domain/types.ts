@@ -23,7 +23,7 @@ export interface Lead {
   address?: string; city?: string; source?: string; systemSizeKw?: number; notes?: string;
   stage: Stage; assignedTo?: string; customerId?: string;
   nextFollowUpAt?: Timestamp | null; nextFollowUpNote?: string;
-  lostReason?: string; wonValue?: number; wonAt?: Timestamp;
+  lostReason?: string; wonValue?: number; wonAt?: Timestamp; archived?: boolean;
   createdBy: string; createdAt: Timestamp; updatedAt: Timestamp;
 }
 

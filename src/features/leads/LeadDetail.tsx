@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Alert, DueChip, Loading, PageHeader, QuoteBadge, Empty } from '../../components/ui';
 import { convertLead } from '../customers/api';
 import { fetchQuotationsFor } from '../quotations/api';
-import { addInteraction, changeStage, fetchInteractions, fetchLead, setFollowUp } from './api';
+import { addInteraction, assignLead, changeStage, fetchInteractions, fetchLead, setFollowUp, setLeadArchived } from './api';
 import { Timeline } from './Timeline';
 import { useToast } from '../../components/Toast';
 
@@ -41,7 +41,8 @@ function Stepper({ stage }: { stage: Stage }) {
 
 export function LeadDetail() {
   const { id = '' } = useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const admin = profile?.role === 'admin';
   const users = useUsers();
   const [lead, setLead] = useState<Lead | null | undefined>(undefined);
   const [items, setItems] = useState<Interaction[]>([]);
@@ -96,9 +97,13 @@ export function LeadDetail() {
             ? <Link className="btn" to={`/customers/${lead.customerId}`}><Icon name="customers" size={16} />View customer</Link>
             : <button className="btn" disabled={busy} onClick={() => run(async () => { await convertLead(lead, user!.uid); }, 'Customer created from this lead')}><Icon name="customers" size={16} />Convert to customer</button>}
           <Link className="btn" to={`/leads/${id}/edit`}><Icon name="edit" size={16} />Edit</Link>
+          {admin && <button className={`btn${lead.archived ? '' : ' btn-danger'}`} disabled={busy}
+            onClick={() => (lead.archived || confirm('Archive this lead? It disappears from the lists and the dashboard. Its history is kept and you can restore it.')) && run(() => setLeadArchived(id, !lead.archived), lead.archived ? 'Lead restored' : 'Lead archived')}>
+            <Icon name="box" size={16} />{lead.archived ? 'Restore' : 'Archive'}</button>}
           <Link className="btn btn-primary" to={`/quotations/new?leadId=${id}`}><Icon name="quote" size={16} />Create quotation</Link>
         </>} />
       <Alert>{err}</Alert>
+      {lead.archived && <div className="banner lost"><Icon name="box" size={16} />This lead is archived and hidden from the lists{admin ? '. Use Restore to bring it back.' : '.'}</div>}
       {lead.stage === 'lost' && <div className="banner lost"><Icon name="x" size={16} />Lost{lead.lostReason ? `: ${lead.lostReason}` : ''}</div>}
       {lead.stage === 'won' && lead.wonValue != null && <div className="banner won"><Icon name="check" size={16} />Won for {formatINR(lead.wonValue)}{lead.wonAt ? ` on ${fmtDate(lead.wonAt, false)}` : ''}</div>}
       <Stepper stage={lead.stage} />
@@ -114,6 +119,14 @@ export function LeadDetail() {
             {lead.notes && <div className="full"><dt>Notes</dt><dd className="note">{lead.notes}</dd></div>}
           </dl>
           <aside className="panel sticky area-panel" aria-label="Lead actions">
+          <section>
+            <h3>Assigned to</h3>
+            <select value={lead.assignedTo ?? ''} aria-label="Assigned to" disabled={busy}
+              onChange={(e) => { const v = e.target.value; run(() => assignLead(id, v || null, users[v]?.displayName ?? '', user!.uid), v ? `Assigned to ${users[v]?.displayName}` : 'Assignment removed'); }}>
+              <option value="">Unassigned</option>
+              {Object.entries(users).filter(([, u]) => u.active).map(([uid, u]) => <option key={uid} value={uid}>{u.displayName}{uid === user?.uid ? ' (you)' : ''}</option>)}
+            </select>
+          </section>
           <section>
             <h3>Move stage</h3>
             <form onSubmit={doStage} style={{ display: 'grid', gap: 10 }} aria-label="Move stage">

@@ -92,11 +92,13 @@ service cloud.firestore {
           && incoming().stage == 'new_lead'
           && incoming().createdBy == uid()
           && incoming().createdAt == request.time
+          && incoming().get('archived', false) == false
           && !incoming().keys().hasAny(['lastStageChangeId', 'wonValue', 'wonAt', 'lostReason']);
       }
       function leadUpdateOk(id) {
         return leadShapeOk()
           && unchanged(['createdBy', 'createdAt'])
+          && (isAdmin() || unchanged(['archived'])) // only an admin hides or restores a lead
           && (incoming().stage == existing().stage
                 ? (incoming().get('lastStageChangeId', '') == existing().get('lastStageChangeId', '')
                    && (isAdmin() || unchanged(['wonValue', 'wonAt', 'lostReason'])))
@@ -152,8 +154,10 @@ service cloud.firestore {
     match /customers/{customerId} {
       allow read: if isActive();
       allow create: if isActive() && customerShapeOk()
-        && incoming().createdBy == uid() && incoming().createdAt == request.time;
-      allow update: if isActive() && customerShapeOk() && unchanged(['createdBy', 'createdAt']);
+        && incoming().createdBy == uid() && incoming().createdAt == request.time
+        && incoming().get('archived', false) == false;
+      allow update: if isActive() && customerShapeOk() && unchanged(['createdBy', 'createdAt'])
+        && (isAdmin() || unchanged(['archived'])); // only an admin hides or restores a customer
       allow delete: if false; // archive instead
 
       function customerShapeOk() {

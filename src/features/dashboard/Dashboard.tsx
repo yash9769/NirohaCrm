@@ -73,20 +73,26 @@ export function Dashboard() {
       const now = new Date();
       const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
       const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      const [aggs, quotes, bills, wonSnap, dueSnap] = await Promise.all([
+      const [aggs, quotes, bills, wonSnap, dueSnap, archSnap] = await Promise.all([
         // count + kW per stage: aggregation queries cost ~1 read each (index declared in firestore.indexes.json)
         Promise.all(STAGES.map((s) => getAggregateFromServer(query(collection(db, 'leads'), where('stage', '==', s)), { n: count(), kw: sum('systemSizeKw') }))),
         monthCounts('quotations', 'issuedAt', months),
         monthCounts('bills', 'createdAt', months),
         getDocs(query(collection(db, 'leads'), where('wonAt', '>=', Timestamp.fromDate(fyStart(now))), limit(2000))),
         getDocs(query(collection(db, 'leads'), where('nextFollowUpAt', '<', Timestamp.fromDate(endOfToday)), orderBy('nextFollowUpAt'), limit(40))),
+        // archived leads are rare; one small query lets us take them out of the stage totals
+        getDocs(query(collection(db, 'leads'), where('archived', '==', true), limit(500))),
       ]);
+      const archived = archSnap.docs.map((x) => x.data() as Lead);
       setD({
-        stage: Object.fromEntries(STAGES.map((s, i) => [s, { n: aggs[i].data().n, kw: aggs[i].data().kw ?? 0 }])) as Data['stage'],
+        stage: Object.fromEntries(STAGES.map((s, i) => [s, {
+          n: aggs[i].data().n - archived.filter((l) => l.stage === s).length,
+          kw: (aggs[i].data().kw ?? 0) - archived.filter((l) => l.stage === s).reduce((a, l) => a + (l.systemSizeKw ?? 0), 0),
+        }])) as Data['stage'],
         quotes, bills,
-        won: wonSnap.docs.map((x) => ({ id: x.id, ...x.data() }) as Lead).filter((l) => l.stage === 'won' && l.wonValue != null)
+        won: wonSnap.docs.map((x) => ({ id: x.id, ...x.data() }) as Lead).filter((l) => l.stage === 'won' && l.wonValue != null && !l.archived)
           .sort((a, b) => (b.wonAt?.toMillis() ?? 0) - (a.wonAt?.toMillis() ?? 0)),
-        due: dueSnap.docs.map((x) => ({ id: x.id, ...x.data() }) as Lead).filter((l) => l.stage !== 'won' && l.stage !== 'lost'),
+        due: dueSnap.docs.map((x) => ({ id: x.id, ...x.data() }) as Lead).filter((l) => l.stage !== 'won' && l.stage !== 'lost' && !l.archived),
       });
     })().catch(() => setErr('The dashboard could not load. Check your connection and refresh the page.'));
   }, [run]);
