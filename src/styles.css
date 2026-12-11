@@ -600,12 +600,11 @@ table.table { width: 100%; border-collapse: collapse; }
   .stat-ico { width: 40px; height: 40px; border-radius: 12px; }
   .dash-grid, .dash-grid.even { grid-template-columns: minmax(0, 1fr); }
   .hero { padding: 22px 18px 74px; border-radius: 22px; background: radial-gradient(360px 150px at 100% 135%, rgba(255, 176, 32, .95), rgba(255, 122, 26, .55) 45%, transparent 72%), linear-gradient(120deg, #0b1b3a 0%, #15306e 100%); }
-  .hero-sun { width: 150px; height: 150px; right: 6px; bottom: -48px; }
+  .hero-sun { width: 150px; height: 150px; right: 6px; bottom: -56px; z-index: 0; }
   .headline { font-size: 30px; }
   .hero-actions { margin-top: 16px; }
   .hero-actions > * { flex: 1 1 auto; }
-  .hero-actions .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .hero-actions button.btn { flex: 0 0 48px; padding: 0; }
+  .hero-actions button.btn { flex: 1 1 100%; }
   .colchart { display: none; }
   .hbars.hbars-phone { display: grid; }
   .donut-wrap { grid-template-columns: minmax(0, 1fr); justify-items: center; }
