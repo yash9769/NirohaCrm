@@ -6,6 +6,7 @@ import {
 import { db } from '../../firebase/init';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../../components/Icon';
+import { SunArt } from '../../components/SunArt';
 import { Alert, Empty, Loading, usePageTitle } from '../../components/ui';
 import { useCountUp } from '../../components/useCountUp';
 import { formatINR0 } from '../../domain/money';
@@ -47,7 +48,7 @@ function Donut({ parts, total }: { parts: { label: string; value: number; color:
     <div className="donut-wrap">
       <div className="donut" role="img" aria-label={`${total} leads: ${parts.map((p) => `${p.value} ${p.label}`).join(', ')}`}>
         <svg viewBox="0 0 42 42" aria-hidden="true">
-          <circle cx="21" cy="21" r="16" pathLength="100" stroke="#e8e5de" />
+          <circle cx="21" cy="21" r="16" pathLength="100" stroke="#e9eef7" />
           {total > 0 && parts.map((p, i) => {
             const len = Math.max(0, (p.value / total) * 100 - (parts.filter((x) => x.value > 0).length > 1 ? 1.4 : 0));
             const start = cum; cum += (p.value / total) * 100;
@@ -113,20 +114,26 @@ export function Dashboard() {
   const qNow = d ? d.quotes[5][1] : 0; const qPrev = d ? d.quotes[4][1] : 0;
   const billsTotal = d ? d.bills.reduce((a, [, n]) => a + n, 0) : 0;
   // animated figures (hooks run on every render, before any early return)
-  const cOpen = useCountUp(openN); const cQuotes = useCountUp(qNow); const cWon = useCountUp(wonValue / 100, 1100);
+  const dueN = d ? d.due.length : 0;
+  const lateN = d ? d.due.filter((l) => l.nextFollowUpAt && l.nextFollowUpAt.toDate() < new Date(new Date().setHours(0, 0, 0, 0))).length : 0;
+  const cOpen = useCountUp(openN); const cQuotes = useCountUp(qNow); const cWon = useCountUp(wonValue / 100, 1100); const cDue = useCountUp(dueN);
 
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const header = (
-    <div className="dash-head">
-      <div>
-        <h1 className="headline">Hello, {first}!</h1>
+    <section className="hero" aria-label="Today at Niroha">
+      <SunArt className="hero-sun" id="hero-sun-fill" />
+      <div className="hero-body">
+        <h1 className="headline">{greeting}, {first}!</h1>
         {d && <p className="headline-2">{openN === 0 ? 'No open leads in the pipeline yet.' : openKw > 0 ? `${kwFmt(openKw)} is in play across ${openN} open lead${openN === 1 ? '' : 's'}.` : `${openN} open lead${openN === 1 ? ' is' : 's are'} in the pipeline.`}{' '}
           {d.won.length ? `Won since 1 April: ${formatINR0(wonValue)} from ${d.won.length} system${d.won.length === 1 ? '' : 's'}${wonKw ? ` (${kwFmt(wonKw)})` : ''}.` : 'Nothing won yet this financial year.'}</p>}
+        <div className="hero-actions">
+          <Link className="btn btn-primary" to="/quotations/new"><Icon name="quote" size={16} />New quotation</Link>
+          <Link className="btn" to="/leads/new"><Icon name="plus" size={16} />New lead</Link>
+          <button className="btn" onClick={() => { setD(null); setHot(null); setRun((n) => n + 1); }} title="Reload the figures and replay the charts" aria-label="Refresh"><Icon name="refresh" size={16} /><span className="btn-label">Refresh</span></button>
+        </div>
       </div>
-      <div className="actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn btn-ghost" onClick={() => { setD(null); setHot(null); setRun((n) => n + 1); }} title="Reload the figures and replay the charts"><Icon name="refresh" size={16} />Refresh</button>
-        <Link className="btn btn-primary" to="/quotations/new"><Icon name="quote" size={16} />New quotation</Link>
-      </div>
-    </div>
+    </section>
   );
   if (err) return <><Alert>{err}</Alert></>;
   if (!d) return <>{header}<Loading /></>;
@@ -135,14 +142,15 @@ export function Dashboard() {
   const maxIdx = STAGES.reduce((best, s, i) => (d.stage[s].kw > d.stage[STAGES[best]].kw ? i : best), 0);
   const on = hot ?? maxIdx;
   const qMax = Math.max(1, ...d.quotes.map(([, n]) => n));
+  const quotesTotal = d.quotes.reduce((a, [, n]) => a + n, 0);
   const monthName = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short' });
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
   const g = (...ss: Stage[]) => ss.reduce((a, s) => a + d.stage[s].n, 0);
   const parts = [
-    { label: 'Early (new, contacted)', value: g('new_lead', 'contacted'), color: '#bcd3de' },
-    { label: 'In progress', value: g('site_visit', 'quotation_sent', 'negotiation'), color: '#b9b3e0' },
-    { label: 'Won', value: g('won'), color: '#7aa683' },
-    { label: 'Lost', value: g('lost'), color: '#e6d3a3' },
+    { label: 'Early (new, contacted)', value: g('new_lead', 'contacted'), color: '#4c8df6' },
+    { label: 'In progress', value: g('site_visit', 'quotation_sent', 'negotiation'), color: '#ffb020' },
+    { label: 'Won', value: g('won'), color: '#12a150' },
+    { label: 'Lost', value: g('lost'), color: '#8a97b5' },
   ];
   const ticks = [kwMax, (kwMax * 2) / 3, kwMax / 3, 0];
 
@@ -150,15 +158,18 @@ export function Dashboard() {
     <>
       {header}
       <div className="stat-grid">
-        <div className="stat"><div className="stat-top"><span className="stat-ico green"><Icon name="leads" size={22} /></span><h2>Open leads</h2></div>
-          <div className="stat-val"><b>{Math.round(cOpen)}</b>{openKw > 0 && <span className="chip">{kwFmt(openKw)}</span>}</div>
+        <div className="stat"><div className="stat-top"><span className="stat-ico amber"><Icon name="leads" size={22} /></span><h2>Open leads</h2></div>
+          <div className="stat-val"><b>{Math.round(cOpen)}</b>{openKw > 0 && <span className="chip sky">{kwFmt(openKw)}</span>}</div>
           <div className="stat-sub">Leads not yet won or lost</div></div>
-        <div className="stat"><div className="stat-top"><span className="stat-ico lav"><Icon name="quote" size={22} /></span><h2>Quotations this month</h2></div>
+        <div className="stat"><div className="stat-top"><span className="stat-ico sky"><Icon name="quote" size={22} /></span><h2>Quotations this month</h2></div>
           <div className="stat-val"><b>{Math.round(cQuotes)}</b><Chip delta={pct(qNow, qPrev)} fallback={qNow > 0 ? 'First this period' : undefined} /></div>
           <div className="stat-sub">Last month total {qPrev}</div></div>
-        <div className="stat"><div className="stat-top"><span className="stat-ico beige"><Icon name="rupee" size={22} /></span><h2>Revenue won this year</h2></div>
+        <div className="stat wide"><div className="stat-top"><span className="stat-ico mint"><Icon name="rupee" size={22} /></span><h2>Revenue won this year</h2></div>
           <div className="stat-val"><b>{formatINR0(Math.round(cWon) * 100)}</b><Chip delta={pct(wonMonth, wonPrev)} fallback={wonMonth > 0 ? 'New this month' : undefined} /></div>
           <div className="stat-sub">This month {formatINR0(wonMonth)}</div></div>
+        <div className="stat wide"><div className="stat-top"><span className="stat-ico violet"><Icon name="clock" size={22} /></span><h2>Follow-ups due</h2></div>
+          <div className="stat-val"><b>{Math.round(cDue)}</b>{lateN > 0 ? <span className="chip down">{lateN} overdue</span> : dueN > 0 ? <span className="chip warn">Due today</span> : <span className="chip">All clear</span>}</div>
+          <div className="stat-sub">Overdue and due today</div></div>
       </div>
 
       <div className="dash-grid">
@@ -229,14 +240,18 @@ export function Dashboard() {
         <header><div><h2 id="q-h">Quotations issued</h2><p className="sub">Last six months. Bills generated in this period: {billsTotal}</p></div><Link className="see" to="/quotations">All quotations</Link></header>
         <table className="sr-only"><caption>Quotations issued per month</caption><thead><tr><th>Month</th><th>Quotations</th></tr></thead>
           <tbody>{d.quotes.map(([m, n]) => <tr key={m}><td>{monthName(m)} {m.slice(0, 4)}</td><td>{n}</td></tr>)}</tbody></table>
-        <div className="mini" aria-hidden="true">
-          {d.quotes.map(([m, n], i) => (
-            <div className="m" key={m} title={`${monthName(m)} ${m.slice(0, 4)}: ${n} quotation${n === 1 ? '' : 's'} issued`}>
-              <span className="cap">{n}</span>
-              <span className="bar" style={{ height: n ? `${(n / qMax) * 100}px` : '0px', animationDelay: `${i * 80 + 300}ms` }} />
-            </div>))}
-        </div>
-        <div className="mini-x" aria-hidden="true">{d.quotes.map(([m]) => <span key={m}>{monthName(m)}</span>)}</div>
+        {quotesTotal === 0
+          ? <Empty icon="quote" title="No quotations issued yet" text="Once a quotation is issued, the monthly count appears here." />
+          : <>
+            <div className="mini" aria-hidden="true">
+              {d.quotes.map(([m, n], i) => (
+                <div className="m" key={m} title={`${monthName(m)} ${m.slice(0, 4)}: ${n} quotation${n === 1 ? '' : 's'} issued`}>
+                  <span className="cap">{n}</span>
+                  <span className="bar" style={{ height: n ? `${(n / qMax) * 100}px` : '0px', animationDelay: `${i * 80 + 300}ms` }} />
+                </div>))}
+            </div>
+            <div className="mini-x" aria-hidden="true">{d.quotes.map(([m]) => <span key={m}>{monthName(m)}</span>)}</div>
+          </>}
       </section>
     </>
   );

@@ -63,13 +63,14 @@ export function Layout() {
       <div className="main-col">
         <header className="header no-print">
           <div className="brand"><span className="brand-mark"><SunMark size={24} /></span></div>
+          <span className="header-date phone-hide"><Icon name="calendar" size={17} />{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <form className="header-search" onSubmit={search} role="search">
             <div className="search-pill">
               <input ref={searchBox} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything…" aria-label="Search leads, customers and quotations (press / to jump here)" />
               <button aria-label="Search"><Icon name="search" size={18} /></button>
             </div>
           </form>
-          <button className="round-btn dark phone-hide" onClick={() => nav('/leads/new')} aria-label="New lead" title="New lead"><Icon name="plus" size={22} /></button>
+          <button className="btn btn-primary phone-hide header-new" onClick={() => nav('/leads/new')}><Icon name="plus" size={18} />New lead</button>
         </header>
         <main className="content" id="main" tabIndex={-1}><div className="page"><div className="page-anim" key={loc.pathname}><Outlet /></div></div></main>
       </div>

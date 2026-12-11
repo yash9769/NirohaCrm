@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../../firebase/init';
 import { useAuth } from './AuthContext';
-import { SunMark } from '../../components/Icon';
+import { Icon, SunMark } from '../../components/Icon';
+import { SunArt } from '../../components/SunArt';
 import { Alert, usePageTitle } from '../../components/ui';
 
 export function Login() {
@@ -27,15 +28,22 @@ export function Login() {
   return (
     <main className="login">
       <section className="login-art" aria-hidden="true">
-        <span className="sun"><SunMark size={64} /></span>
+        <SunArt className="sun-art" id="login-sun-fill" />
+        <div className="login-brand"><span className="brand-mark"><SunMark size={28} /></span><div><b>Niroha Solar</b><span>CRM, quotations and billing</span></div></div>
         <div>
-          <h2>Niroha Solar</h2>
+          <h2>Every lead, from enquiry to sunrise.</h2>
           <p>Leads, site visits and quotations for the Niroha Solar Solutions team in Belapur.</p>
+          <ul className="login-points">
+            <li><span className="dot"><Icon name="leads" size={17} /></span>Follow every lead through the pipeline</li>
+            <li><span className="dot"><Icon name="quote" size={17} /></span>Quote in minutes, print or share on WhatsApp</li>
+            <li><span className="dot"><Icon name="calendar" size={17} /></span>Never miss a site visit or follow-up</li>
+          </ul>
         </div>
         <small>Niroha Ecotech Foundation, Navi Mumbai</small>
       </section>
       <section className="login-form">
         <form onSubmit={submit}>
+          <span className="mark"><SunMark size={28} /></span>
           <div><h1>Sign in</h1><p className="muted" style={{ marginTop: 4 }}>Use the email your administrator set up for you.</p></div>
           {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
           <label className="field">Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" /></label>

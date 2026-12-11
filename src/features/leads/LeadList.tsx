@@ -159,8 +159,8 @@ export function LeadList() {
                       </div>
                     </Link>
                     <div className="deal-foot">
-                      <a className="deal-act" href={`tel:${l.phone}`} aria-label={`Call ${l.name}`}><Icon name="phone" size={15} /><span>Call</span></a>
-                      <button className="deal-act" onClick={() => setMoving({ lead: l })} aria-label={`Move ${l.name} to another stage`}><Icon name="stage" size={15} /><span>Move</span></button>
+                      <a className="deal-act" href={`tel:${l.phone}`} aria-label={`Call ${l.name}`} title="Call"><Icon name="phone" size={15} /><span>Call</span></a>
+                      <button className="deal-act" onClick={() => setMoving({ lead: l })} aria-label={`Move ${l.name} to another stage`} title="Move to another stage"><Icon name="stage" size={15} /><span>Move</span></button>
                       {l.assignedTo && users[l.assignedTo] && <span className="assignee" title={`Assigned to ${users[l.assignedTo].displayName}`}>{initials(users[l.assignedTo].displayName)}</span>}
                     </div>
                   </div>))}
